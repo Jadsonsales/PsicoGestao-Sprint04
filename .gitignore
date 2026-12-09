@@ -480,3 +480,9 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Configurações locais com senhas e bancos SQLite
+appsettings.Development.json
+*.db
+*.db-shm
+*.db-wal

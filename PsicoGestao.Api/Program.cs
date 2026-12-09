@@ -7,12 +7,21 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// Lê a Connection String do appsettings.json ou da variável de ambiente na nuvem
+// Lê a Connection String do appsettings.json, appsettings.Development.json ou variável de ambiente
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") 
                        ?? "Data Source=psico_clinica.db";
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlite(connectionString));
+{
+    if (connectionString.Contains("Server=", StringComparison.OrdinalIgnoreCase))
+    {
+        options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString));
+    }
+    else
+    {
+        options.UseSqlite(connectionString);
+    }
+});
 
 builder.Services.AddCors(options =>
 {
@@ -22,7 +31,7 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
-// Cria o banco e aplica o Seed automaticamente ao iniciar
+// Cria o banco e aplica o Seed automaticamente ao iniciar (funciona tanto no SQLite quanto no MySQL!)
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
