@@ -1,0 +1,6 @@
+@PsicoGestao.Api_HostAddress = http://localhost:5117
+
+GET {{PsicoGestao.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
