@@ -1,6 +1,6 @@
 # PsicoGestão API — Sistema de Gestão Clínica para Psicólogos
 
-- **URL de Produção (Swagger Online):** `https://psicogestao-api.onrender.com/swagger/index.html`
+- **URL de Produção (Swagger Online):** `https://psicogestao-api.onrender.com`
 - **Repositório GitHub:** `https://github.com/Jadsonsales/PsicoGestao-Sprint04`
 
 ## 1. Descrição do Projeto
