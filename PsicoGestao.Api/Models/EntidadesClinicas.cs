@@ -10,6 +10,8 @@ public class Profissional
     [Required, MaxLength(20)] public string Crp { get; set; } = string.Empty;
     [Required, MaxLength(150)] public string Email { get; set; } = string.Empty;
     [MaxLength(100)] public string? AbordagemTeorica { get; set; }
+    public string SenhaHash { get; set; } = string.Empty;
+    public string Perfil { get; set; } = "PSICOLOGO";
     public string? GoogleRefreshToken { get; set; }
     public DateTime CriadoEm { get; set; } = DateTime.UtcNow;
 
