@@ -1,93 +1,178 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using PsicoGestao.Api.Data;
+using PsicoGestao.Api.DTOs;
 using PsicoGestao.Api.Models;
+using PsicoGestao.Api.Services;
 
 namespace PsicoGestao.Api.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
 public class SessoesController : ControllerBase
 {
     private readonly AppDbContext _context;
+    private readonly TranscricaoPdfService _pdfService;
 
-    public SessoesController(AppDbContext context)
+    public SessoesController(AppDbContext context, TranscricaoPdfService pdfService)
     {
         _context = context;
+        _pdfService = pdfService;
     }
+
+    private int ObterProfissionalId() =>
+        int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     [HttpGet("paciente/{pacienteId}")]
-    public async Task<ActionResult<IEnumerable<Sessao>>> GetSessoesPorPaciente(int pacienteId)
+    public async Task<ActionResult<IEnumerable<SessaoResponseDto>>> ListarPorPaciente(int pacienteId)
     {
-        return await _context.Sessoes
+        var profId = ObterProfissionalId();
+        var pertence = await _context.Pacientes.AnyAsync(p => p.Id == pacienteId && p.ProfissionalId == profId);
+        if (!pertence) return Forbid();
+
+        var sessoes = await _context.Sessoes
             .Where(s => s.PacienteId == pacienteId)
-            .Include(s => s.SessaoDiagnosticos)
-                .ThenInclude(sd => sd.Diagnostico)
             .OrderByDescending(s => s.NumeroSessao)
+            .Select(s => new SessaoResponseDto
+            {
+                Id = s.Id,
+                PacienteId = s.PacienteId,
+                NumeroSessao = s.NumeroSessao,
+                DataSessao = s.DataSessao,
+                GravacaoAutorizada = s.GravacaoAutorizada,
+                AudioDescartado = s.AudioDescartado,
+                TranscricaoBruta = s.TranscricaoBruta,
+                RelatorioResumo = s.RelatorioResumo,
+                HipoteseDiagnosticaLivre = s.HipoteseDiagnosticaLivre
+            })
             .ToListAsync();
-    }
 
-    [HttpGet("catalogo-cid")]
-    public async Task<ActionResult<IEnumerable<DiagnosticoCatalogo>>> GetCatalogoCid()
-    {
-        return await _context.DiagnosticosCatalogo.ToListAsync();
-    }
-
-    [HttpGet("modelos-documentos")]
-    public async Task<ActionResult<IEnumerable<DocumentoModelo>>> GetModelosDocumentos()
-    {
-        return await _context.DocumentosModelos.ToListAsync();
+        return Ok(sessoes);
     }
 
     [HttpPost]
-    public async Task<ActionResult<Sessao>> PostSessao(Sessao sessao)
+    public async Task<ActionResult<SessaoResponseDto>> RegistrarSessao(CriarSessaoDto dto)
     {
-        var paciente = await _context.Pacientes.FindAsync(sessao.PacienteId);
-        if (paciente == null) return NotFound("Paciente não encontrado.");
+        var profId = ObterProfissionalId();
+        var paciente = await _context.Pacientes
+            .FirstOrDefaultAsync(p => p.Id == dto.PacienteId && p.ProfissionalId == profId);
 
-        if (sessao.GravacaoAutorizada && !paciente.ConsentimentoGravacaoAtivo)
-        {
-            return BadRequest("Bloqueio CFP/LGPD: O paciente não possui Termo de Consentimento (TCLE) ativo para gravação ou transcrição.");
-        }
+        if (paciente is null)
+            return NotFound(new { mensagem = "Paciente não encontrado para este profissional." });
 
-        if (sessao.NumeroSessao <= 0)
+        if (dto.GravacaoAutorizada && !paciente.ConsentimentoGravacaoAtivo)
+            return BadRequest(new { mensagem = "Bloqueio Ético (CFP/LGPD): Gravação não permitida sem TCLE assinado." });
+
+        var totalAnteriores = await _context.Sessoes.CountAsync(s => s.PacienteId == dto.PacienteId);
+
+        var sessao = new Sessao
         {
-            var ultima = await _context.Sessoes.Where(s => s.PacienteId == sessao.PacienteId).MaxAsync(s => (int?)s.NumeroSessao) ?? 0;
-            sessao.NumeroSessao = ultima + 1;
-        }
+            PacienteId = dto.PacienteId,
+            NumeroSessao = dto.NumeroSessao ?? (totalAnteriores + 1),
+            DataSessao = dto.DataSessao,
+            GravacaoAutorizada = dto.GravacaoAutorizada,
+            AudioDescartado = true,
+            TranscricaoBruta = dto.TranscricaoBruta,
+            RelatorioResumo = dto.RelatorioResumo ?? dto.TranscricaoBruta ?? "Sessão registrada.",
+            HipoteseDiagnosticaLivre = dto.HipoteseDiagnosticaLivre
+        };
 
         _context.Sessoes.Add(sessao);
         await _context.SaveChangesAsync();
-        return Ok(sessao);
+
+        return Ok(new SessaoResponseDto
+        {
+            Id = sessao.Id,
+            PacienteId = sessao.PacienteId,
+            NumeroSessao = sessao.NumeroSessao,
+            DataSessao = sessao.DataSessao,
+            GravacaoAutorizada = sessao.GravacaoAutorizada,
+            AudioDescartado = sessao.AudioDescartado,
+            TranscricaoBruta = sessao.TranscricaoBruta,
+            RelatorioResumo = sessao.RelatorioResumo,
+            HipoteseDiagnosticaLivre = sessao.HipoteseDiagnosticaLivre
+        });
     }
 
-    [HttpGet("{sessaoId}/gerar-documento/{modeloId}")]
-    public async Task<IActionResult> GerarDocumentoPreenchido(int sessaoId, int modeloId)
+    [HttpPost("{pacienteId}/transcrever-audio")]
+    [Consumes("multipart/form-data")]
+    public async Task<ActionResult<SessaoResponseDto>> TranscreverAudioSessao(
+        int pacienteId,
+        IFormFile audio,
+        [FromForm] string? hipoteseDiagnosticaLivre)
     {
+        var profId = ObterProfissionalId();
+        var paciente = await _context.Pacientes
+            .FirstOrDefaultAsync(p => p.Id == pacienteId && p.ProfissionalId == profId);
+
+        if (paciente is null)
+            return NotFound(new { mensagem = "Paciente não encontrado." });
+
+        if (!paciente.ConsentimentoGravacaoAtivo)
+            return BadRequest(new { mensagem = "Bloqueio Ético (CFP/LGPD): Paciente não possui TCLE ativo para gravação." });
+
+        if (audio is null || audio.Length == 0)
+            return BadRequest(new { mensagem = "Nenhum arquivo de áudio válido foi enviado." });
+
+        var textoTranscrito = await _pdfService.TranscreverAudioAsync(audio);
+        var numeroSessao = await _context.Sessoes.CountAsync(s => s.PacienteId == pacienteId) + 1;
+
+        var sessao = new Sessao
+        {
+            PacienteId = pacienteId,
+            NumeroSessao = numeroSessao,
+            DataSessao = DateTime.UtcNow,
+            GravacaoAutorizada = true,
+            AudioDescartado = true, // Descartado da memória após transcrição
+            TranscricaoBruta = textoTranscrito,
+            RelatorioResumo = textoTranscrito,
+            HipoteseDiagnosticaLivre = hipoteseDiagnosticaLivre
+        };
+
+        _context.Sessoes.Add(sessao);
+        await _context.SaveChangesAsync();
+
+        return Ok(new SessaoResponseDto
+        {
+            Id = sessao.Id,
+            PacienteId = sessao.PacienteId,
+            NumeroSessao = sessao.NumeroSessao,
+            DataSessao = sessao.DataSessao,
+            GravacaoAutorizada = sessao.GravacaoAutorizada,
+            AudioDescartado = sessao.AudioDescartado,
+            TranscricaoBruta = sessao.TranscricaoBruta,
+            RelatorioResumo = sessao.RelatorioResumo,
+            HipoteseDiagnosticaLivre = sessao.HipoteseDiagnosticaLivre
+        });
+    }
+
+    [HttpGet("{sessaoId}/pdf")]
+    public async Task<IActionResult> BaixarRelatorioPdf(int sessaoId)
+    {
+        var profId = ObterProfissionalId();
         var sessao = await _context.Sessoes
             .Include(s => s.Paciente)
-                .ThenInclude(p => p!.Profissional)
-            .FirstOrDefaultAsync(s => s.Id == sessaoId);
+            .ThenInclude(p => p!.Profissional)
+            .FirstOrDefaultAsync(s => s.Id == sessaoId && s.Paciente!.ProfissionalId == profId);
 
-        if (sessao == null) return NotFound("Sessão não encontrada.");
+        if (sessao is null)
+            return NotFound(new { mensagem = "Sessão não encontrada." });
 
-        var modelo = await _context.DocumentosModelos.FindAsync(modeloId);
-        if (modelo == null) return NotFound("Modelo de documento não encontrado.");
+        var prof = sessao.Paciente!.Profissional!;
+        var pdfBytes = _pdfService.GerarProntuarioPdf(
+            prof.NomeCompleto,
+            prof.Crp,
+            sessao.Paciente.IniciaisAgenda,
+            sessao.NumeroSessao,
+            sessao.DataSessao,
+            sessao.RelatorioResumo,
+            sessao.HipoteseDiagnosticaLivre
+        );
 
-        var html = modelo.ConteudoHtmlTemplate
-            .Replace("{{PACIENTE_NOME}}", sessao.Paciente?.NomeCompleto ?? "")
-            .Replace("{{SESSAO_NUMERO}}", sessao.NumeroSessao.ToString())
-            .Replace("{{DATA}}", sessao.DataSessao.ToString("dd/MM/yyyy"))
-            .Replace("{{RELATORIO_RESUMO}}", sessao.RelatorioResumo)
-            .Replace("{{HIPOTESE_DIAGNOSTICA}}", sessao.HipoteseDiagnosticaLivre ?? "Em avaliação")
-            .Replace("{{PROFISSIONAL_NOME}}", sessao.Paciente?.Profissional?.NomeCompleto ?? "")
-            .Replace("{{PROFISSIONAL_CRP}}", sessao.Paciente?.Profissional?.Crp ?? "");
-
-        return Ok(new
-        {
-            Titulo = modelo.Titulo,
-            Tipo = modelo.TipoDocumento,
-            HtmlRenderizado = html
-        });
+        var nomeArquivo = $"Prontuario_{sessao.Paciente.IniciaisAgenda}_Sessao_{sessao.NumeroSessao:D2}.pdf";
+        return File(pdfBytes, "application/pdf", nomeArquivo);
     }
 }
