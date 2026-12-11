@@ -67,7 +67,13 @@ builder.Services.AddCors(options =>
         policy.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader());
 });
 
+// VALIDAÇÕES DE MODELOS
+
+// Adiciona o serviço de transcrição de PDF e o serviço do Google Calendar
 builder.Services.AddHttpClient<PsicoGestao.Api.Services.TranscricaoPdfService>();
+
+// Adiciona o serviço do Google Calendar
+builder.Services.AddScoped<PsicoGestao.Api.Services.GoogleCalendarService>();
 
 var app = builder.Build();
 

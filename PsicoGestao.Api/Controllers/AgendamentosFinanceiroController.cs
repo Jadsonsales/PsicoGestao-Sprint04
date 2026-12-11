@@ -1,134 +1,246 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using PsicoGestao.Api.Data;
+using PsicoGestao.Api.DTOs;
 using PsicoGestao.Api.Models;
+using PsicoGestao.Api.Services;
 
 namespace PsicoGestao.Api.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
 public class AgendamentosController : ControllerBase
 {
     private readonly AppDbContext _context;
+    private readonly GoogleCalendarService _googleCalendar;
 
-    public AgendamentosController(AppDbContext context)
+    public AgendamentosController(AppDbContext context, GoogleCalendarService googleCalendar)
     {
         _context = context;
+        _googleCalendar = googleCalendar;
     }
 
-    [HttpGet]
-    public async Task<ActionResult<IEnumerable<object>>> GetAgendamentos([FromQuery] int? profissionalId)
-    {
-        var query = _context.Agendamentos.Include(a => a.Paciente).AsQueryable();
-        if (profissionalId.HasValue)
-            query = query.Where(a => a.ProfissionalId == profissionalId.Value);
+    private int ObterProfissionalId() =>
+        int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
-        return await query.Select(a => new
-        {
-            a.Id,
-            a.DataInicio,
-            a.DataFim,
-            PacienteIniciais = a.Paciente != null ? a.Paciente.IniciaisAgenda : "N/I",
-            a.PacienteId,
-            a.Modalidade,
-            a.Status,
-            a.ValorSessao,
-            a.GoogleMeetLink
-        }).ToListAsync();
+    // ==========================================
+    // INTEGRAÇÃO OAUTH2 GOOGLE CALENDAR
+    // ==========================================
+
+    [HttpGet("google-auth-url")]
+    public IActionResult ObterUrlConexaoGoogle()
+    {
+        var profId = ObterProfissionalId();
+        var url = _googleCalendar.ObterUrlAutorizacao(profId);
+        return Ok(new { urlAutorizacao = url });
+    }
+
+    [AllowAnonymous]
+    [HttpGet("google-callback")]
+    public async Task<IActionResult> GoogleCallback([FromQuery] string code, [FromQuery] string state)
+    {
+        if (!int.TryParse(state, out var profId))
+            return BadRequest("Identificador do profissional inválido.");
+
+        var profissional = await _context.Profissionais.FindAsync(profId);
+        if (profissional is null) return NotFound("Profissional não encontrado.");
+
+        var refreshToken = await _googleCalendar.TrocarCodigoPorRefreshTokenAsync(code);
+        profissional.GoogleRefreshToken = refreshToken;
+        await _context.SaveChangesAsync();
+
+        return Ok(new { mensagem = "Google Calendar conectado e sincronizado com sucesso! Pode fechar esta aba." });
+    }
+
+    // ==========================================
+    // AGENDAMENTOS (SIGILO POR INICIAIS + MEET)
+    // ==========================================
+
+    [HttpGet]
+    public async Task<IActionResult> ListarAgenda()
+    {
+        var profId = ObterProfissionalId();
+
+        var agenda = await _context.Agendamentos
+            .Include(a => a.Paciente)
+            .Where(a => a.ProfissionalId == profId && a.Status != "CANCELADO")
+            .OrderBy(a => a.DataInicio)
+            .Select(a => new
+            {
+                a.Id,
+                a.PacienteId,
+                IniciaisPaciente = a.Paciente!.IniciaisAgenda,
+                a.DataInicio,
+                a.DataFim,
+                a.Modalidade,
+                a.Status,
+                a.ValorSessao,
+                a.GoogleEventId,
+                a.GoogleMeetLink,
+                SincronizadoGoogle = a.GoogleEventId != null
+            })
+            .ToListAsync();
+
+        return Ok(agenda);
     }
 
     [HttpPost]
-    public async Task<ActionResult<Agendamento>> PostAgendamento(Agendamento agendamento)
+    public async Task<IActionResult> CriarAgendamento(CriarAgendamentoDto dto)
     {
-        var paciente = await _context.Pacientes.FindAsync(agendamento.PacienteId);
-        if (paciente == null) return NotFound("Paciente não encontrado.");
+        var profId = ObterProfissionalId();
+        var profissional = await _context.Profissionais.FindAsync(profId);
+        var paciente = await _context.Pacientes
+            .FirstOrDefaultAsync(p => p.Id == dto.PacienteId && p.ProfissionalId == profId);
 
-        if (agendamento.Modalidade.ToUpper() == "ONLINE" && string.IsNullOrEmpty(agendamento.GoogleMeetLink))
+        if (profissional is null || paciente is null)
+            return NotFound(new { mensagem = "Paciente não encontrado para este profissional." });
+
+        var conflito = await _context.Agendamentos.AnyAsync(a =>
+            a.ProfissionalId == profId &&
+            a.Status != "CANCELADO" &&
+            dto.DataInicio < a.DataFim &&
+            dto.DataFim > a.DataInicio);
+
+        if (conflito)
+            return BadRequest(new { mensagem = "Já existe um agendamento neste intervalo de horário." });
+
+        var agendamento = new Agendamento
         {
-            agendamento.GoogleMeetLink = $"https://meet.google.com/psico-{Guid.NewGuid().ToString()[..8]}";
-        }
+            ProfissionalId = profId,
+            PacienteId = dto.PacienteId,
+            DataInicio = dto.DataInicio,
+            DataFim = dto.DataFim,
+            Modalidade = dto.Modalidade.ToUpperInvariant(),
+            Status = "AGENDADO",
+            ValorSessao = dto.ValorSessao
+        };
+
+        var (eventId, meetLink) = await _googleCalendar.CriarEventoSincronizadoAsync(profissional, paciente, agendamento);
+        agendamento.GoogleEventId = eventId;
+        agendamento.GoogleMeetLink = meetLink;
 
         _context.Agendamentos.Add(agendamento);
         await _context.SaveChangesAsync();
 
-        if (agendamento.ValorSessao > 0)
+        if (dto.ValorSessao > 0)
         {
             _context.FinanceiroMovimentacoes.Add(new FinanceiroMovimentacao
             {
-                ProfissionalId = agendamento.ProfissionalId,
+                ProfissionalId = profId,
                 AgendamentoId = agendamento.Id,
                 Tipo = "RECEITA",
-                Categoria = "Atendimento Clínico",
-                Descricao = $"Sessão - {paciente.IniciaisAgenda}",
-                Valor = agendamento.ValorSessao,
-                DataVencimento = agendamento.DataInicio,
+                Categoria = "Sessão Clínica",
+                Descricao = $"Sessão agendada ({paciente.IniciaisAgenda})",
+                Valor = dto.ValorSessao,
+                DataVencimento = dto.DataInicio,
                 Pago = false
             });
             await _context.SaveChangesAsync();
         }
 
-        return Ok(agendamento);
+        return Ok(new
+        {
+            agendamento.Id,
+            IniciaisPaciente = paciente.IniciaisAgenda,
+            agendamento.DataInicio,
+            agendamento.DataFim,
+            agendamento.Modalidade,
+            agendamento.GoogleEventId,
+            agendamento.GoogleMeetLink,
+            SincronizadoGoogle = agendamento.GoogleEventId != null
+        });
     }
 
-    [HttpPatch("{id}/status")]
-    public async Task<IActionResult> AtualizarStatus(int id, [FromBody] string novoStatus)
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> CancelarAgendamento(int id)
     {
-        var agendamento = await _context.Agendamentos.FindAsync(id);
-        if (agendamento == null) return NotFound();
+        var profId = ObterProfissionalId();
+        var agendamento = await _context.Agendamentos
+            .Include(a => a.Profissional)
+            .FirstOrDefaultAsync(a => a.Id == id && a.ProfissionalId == profId);
 
-        agendamento.Status = novoStatus.ToUpper();
+        if (agendamento is null) return NotFound();
+
+        agendamento.Status = "CANCELADO";
+        await _googleCalendar.CancelarEventoAsync(agendamento.Profissional!, agendamento.GoogleEventId);
         await _context.SaveChangesAsync();
-        return Ok(agendamento);
+
+        return Ok(new { mensagem = "Agendamento cancelado localmente e removido do Google Calendar." });
     }
 }
 
+// ==========================================
+// MÓDULO FINANCEIRO
+// ==========================================
+
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
 public class FinanceiroController : ControllerBase
 {
     private readonly AppDbContext _context;
 
-    public FinanceiroController(AppDbContext context)
-    {
-        _context = context;
-    }
+    public FinanceiroController(AppDbContext context) => _context = context;
 
-    [HttpGet("resumo/{profissionalId}")]
-    public async Task<IActionResult> GetResumoFinanceiro(int profissionalId)
+    private int ObterProfissionalId() =>
+        int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+    [HttpGet]
+    public async Task<IActionResult> ListarMovimentacoes()
     {
-        var movimentacoes = await _context.FinanceiroMovimentacoes
-            .Where(m => m.ProfissionalId == profissionalId)
+        var profId = ObterProfissionalId();
+        var lista = await _context.FinanceiroMovimentacoes
+            .Where(f => f.ProfissionalId == profId)
+            .OrderByDescending(f => f.DataVencimento)
             .ToListAsync();
 
-        var receitasPagas = movimentacoes.Where(m => m.Tipo == "RECEITA" && m.Pago).Sum(m => m.Valor);
-        var receitasPendentes = movimentacoes.Where(m => m.Tipo == "RECEITA" && !m.Pago).Sum(m => m.Valor);
-        var despesasClinica = movimentacoes.Where(m => m.Tipo == "DESPESA_CLINICA").Sum(m => m.Valor);
-        var despesasPessoais = movimentacoes.Where(m => m.Tipo == "DESPESA_PESSOAL").Sum(m => m.Valor);
+        var totalReceitasPagas = lista.Where(f => f.Tipo == "RECEITA" && f.Pago).Sum(f => f.Valor);
+        var totalReceitasPendentes = lista.Where(f => f.Tipo == "RECEITA" && !f.Pago).Sum(f => f.Valor);
+        var totalDespesas = lista.Where(f => f.Tipo == "DESPESA").Sum(f => f.Valor);
 
         return Ok(new
         {
-            ReceitasRecebidas = receitasPagas,
-            ReceitasAReceber = receitasPendentes,
-            DespesasClinica = despesasClinica,
-            DespesasPessoais = despesasPessoais,
-            SaldoLiquidoClinica = receitasPagas - despesasClinica,
-            Movimentacoes = movimentacoes.OrderByDescending(m => m.DataVencimento)
+            Resumo = new
+            {
+                ReceitasPagas = totalReceitasPagas,
+                ReceitasPendentes = totalReceitasPendentes,
+                Despesas = totalDespesas,
+                SaldoLiquido = totalReceitasPagas - totalDespesas
+            },
+            Movimentacoes = lista
         });
     }
 
-    [HttpPost("movimentacao")]
-    public async Task<ActionResult<FinanceiroMovimentacao>> PostMovimentacao(FinanceiroMovimentacao mov)
+    [HttpPost]
+    public async Task<IActionResult> CriarMovimentacao(CriarMovimentacaoDto dto)
     {
+        var mov = new FinanceiroMovimentacao
+        {
+            ProfissionalId = ObterProfissionalId(),
+            Tipo = dto.Tipo.ToUpperInvariant(),
+            Categoria = dto.Categoria,
+            Descricao = dto.Descricao,
+            Valor = dto.Valor,
+            DataVencimento = dto.DataVencimento,
+            Pago = dto.Pago
+        };
+
         _context.FinanceiroMovimentacoes.Add(mov);
         await _context.SaveChangesAsync();
         return Ok(mov);
     }
 
-    [HttpPatch("movimentacao/{id}/pagar")]
+    [HttpPatch("{id}/pagar")]
     public async Task<IActionResult> MarcarComoPago(int id)
     {
-        var mov = await _context.FinanceiroMovimentacoes.FindAsync(id);
-        if (mov == null) return NotFound();
+        var profId = ObterProfissionalId();
+        var mov = await _context.FinanceiroMovimentacoes
+            .FirstOrDefaultAsync(f => f.Id == id && f.ProfissionalId == profId);
+
+        if (mov is null) return NotFound();
 
         mov.Pago = true;
         await _context.SaveChangesAsync();
