@@ -1,0 +1,194 @@
+.pacientes-container {
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+.page-header {
+  margin-bottom: 1.75rem;
+
+  h1 {
+    margin: 0;
+    font-size: 1.55rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  p {
+    margin: 0.3rem 0 0;
+    font-size: 0.88rem;
+  }
+}
+
+.grid-layout {
+  display: grid;
+  grid-template-columns: 380px 1fr;
+  gap: 1.5rem;
+  align-items: start;
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.card {
+  padding: 1.5rem;
+  border-radius: 14px;
+
+  h2 {
+    margin: 0 0 1.25rem;
+    font-size: 1.1rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+
+  label {
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+
+  input {
+    padding: 0.68rem 0.8rem;
+    font-size: 0.9rem;
+    font-family: inherit;
+  }
+}
+
+.row-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.checkbox-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  margin-bottom: 1.15rem;
+  font-size: 0.83rem;
+
+  input {
+    margin-top: 0.2rem;
+    accent-color: var(--accent-primary);
+  }
+}
+
+.btn-primary {
+  width: 100%;
+  border: none;
+  padding: 0.82rem;
+  font-size: 0.92rem;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.pacientes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.paciente-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 1.15rem;
+  background-color: var(--bg-surface-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  gap: 1rem;
+  flex-wrap: wrap;
+
+  &:hover {
+    border-color: var(--accent-primary);
+  }
+
+  .paciente-info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+
+    .topo-info {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+
+      strong {
+        font-size: 0.96rem;
+        font-weight: 600;
+      }
+    }
+
+    .badge-iniciais {
+      background-color: var(--accent-soft);
+      color: var(--accent-soft-text);
+      font-weight: 700;
+      padding: 0.22rem 0.6rem;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      letter-spacing: 0.02em;
+    }
+
+    .contatos {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      font-size: 0.83rem;
+    }
+
+    .contato-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      color: var(--text-secondary);
+
+      svg {
+        color: var(--text-muted);
+        flex-shrink: 0;
+      }
+    }
+  }
+}
+
+.badge-tcle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.28rem 0.68rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+
+  &.ativo {
+    background-color: var(--success-bg);
+    color: var(--success-text);
+  }
+
+  &.pendente {
+    background-color: var(--warning-bg);
+    color: var(--warning-text);
+  }
+}
+
+.empty-state {
+  text-align: center;
+  padding: 2.5rem 0;
+  font-size: 0.9rem;
+}
+
+.alert {
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  margin-bottom: 1.25rem;
+  font-size: 0.88rem;
+}

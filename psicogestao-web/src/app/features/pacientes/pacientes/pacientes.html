@@ -1,0 +1,149 @@
+<div class="pacientes-container">
+  <header class="page-header">
+    <div>
+      <h1>Pacientes</h1>
+      <p>Cadastro clínico privado com identificação por iniciais na agenda (Resolução CFP)</p>
+    </div>
+  </header>
+
+  @if (mensagemSucesso()) {
+    <div class="alert success">{{ mensagemSucesso() }}</div>
+  }
+  @if (mensagemErro()) {
+    <div class="alert error">{{ mensagemErro() }}</div>
+  }
+
+  <div class="grid-layout">
+    <section class="card form-card">
+      <h2>Novo Paciente</h2>
+
+      <form (ngSubmit)="salvarPaciente()">
+        <div class="field">
+          <label for="nome">Nome Completo *</label>
+          <input
+            id="nome"
+            type="text"
+            [(ngModel)]="nomeCompleto"
+            name="nomeCompleto"
+            (input)="gerarIniciaisAutomaticamente()"
+            placeholder="Ex: Maria Clara Oliveira"
+            required />
+        </div>
+
+        <div class="row-fields">
+          <div class="field">
+            <label for="iniciais">Iniciais na Agenda *</label>
+            <input
+              id="iniciais"
+              type="text"
+              [(ngModel)]="iniciaisAgenda"
+              name="iniciaisAgenda"
+              placeholder="Ex: M. C. O."
+              required />
+          </div>
+
+          <div class="field">
+            <label for="nascimento">Data de Nascimento *</label>
+            <input
+              id="nascimento"
+              type="date"
+              [(ngModel)]="dataNascimento"
+              name="dataNascimento"
+              required />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="telefone">Telefone / WhatsApp</label>
+          <input
+            id="telefone"
+            type="tel"
+            [(ngModel)]="telefone"
+            name="telefone"
+            placeholder="(71) 99999-9999" />
+        </div>
+
+        <div class="field">
+          <label for="email">E-mail (para convites do Meet)</label>
+          <input
+            id="email"
+            type="email"
+            [(ngModel)]="email"
+            name="email"
+            placeholder="paciente@email.com" />
+        </div>
+
+        <div class="checkbox-field">
+          <input
+            id="tcle"
+            type="checkbox"
+            [(ngModel)]="consentimentoGravacaoAtivo"
+            name="consentimentoGravacaoAtivo" />
+          <label for="tcle">
+            TCLE assinado (Consentimento ativo para registro/telepsicologia)
+          </label>
+        </div>
+
+        <button type="submit" class="btn-primary" [disabled]="salvando()">
+          {{ salvando() ? 'Cadastrando...' : 'Cadastrar Paciente' }}
+        </button>
+      </form>
+    </section>
+
+    <section class="card list-card">
+      <h2>Pacientes Ativos ({{ pacientes().length }})</h2>
+
+      @if (carregando()) {
+        <p class="empty-state">Carregando pacientes...</p>
+      } @else if (pacientes().length === 0) {
+        <p class="empty-state">Nenhum paciente cadastrado ainda.</p>
+      } @else {
+        <div class="pacientes-list">
+          @for (p of pacientes(); track p.id) {
+            <div class="paciente-item">
+              <div class="paciente-info">
+                <div class="topo-info">
+                  <span class="badge-iniciais">{{ p.iniciaisAgenda }}</span>
+                  <strong>{{ p.nomeCompleto }}</strong>
+                </div>
+
+                <div class="contatos">
+                  @if (p.telefone) {
+                    <span class="contato-item">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>
+                      </svg>
+                      {{ p.telefone }}
+                    </span>
+                  }
+                  @if (p.email) {
+                    <span class="contato-item">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <rect width="20" height="16" x="2" y="4" rx="2"/>
+                        <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+                      </svg>
+                      {{ p.email }}
+                    </span>
+                  }
+                </div>
+              </div>
+
+              <div class="paciente-status">
+                @if (p.consentimentoGravacaoAtivo) {
+                  <span class="badge-tcle ativo" title="Assinado em {{ p.dataAssinaturaTcle | date:'dd/MM/yyyy' }}">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12"/>
+                    </svg>
+                    TCLE Ativo
+                  </span>
+                } @else {
+                  <span class="badge-tcle pendente">TCLE Pendente</span>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </section>
+  </div>
+</div>

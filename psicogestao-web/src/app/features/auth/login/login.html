@@ -1,0 +1,66 @@
+<div class="auth-wrapper">
+  <button type="button" class="theme-fab" (click)="theme.toggleTheme()" title="Alternar tema">
+    @if (theme.isDark()) {
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="4"/>
+        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+      </svg>
+    } @else {
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+      </svg>
+    }
+  </button>
+
+  <div class="auth-card">
+    <div class="auth-header">
+      <div class="logo-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2a7 7 0 0 1 7 7c0 2.38-1.19 4.47-3 5.74V17a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-2.26C6.19 13.47 5 11.38 5 9a7 7 0 0 1 7-7z"/>
+          <path d="M9 21h6"/>
+        </svg>
+      </div>
+      <h1>PsicoGestão</h1>
+      <p>{{ isRegister() ? 'Crie sua conta clínica profissional' : 'Acesse seu consultório digital' }}</p>
+    </div>
+
+    @if (erro()) {
+      <div class="alert error">{{ erro() }}</div>
+    }
+    @if (sucesso()) {
+      <div class="alert success">{{ sucesso() }}</div>
+    }
+
+    <form (ngSubmit)="onSubmit()">
+      @if (isRegister()) {
+        <div class="input-group">
+          <label>Nome Completo</label>
+          <input type="text" [(ngModel)]="nome" name="nome" placeholder="Dra. Isadora Santos" required />
+        </div>
+
+        <div class="input-group">
+          <label>Registro CRP</label>
+          <input type="text" [(ngModel)]="crp" name="crp" placeholder="03/36828" required />
+        </div>
+      }
+
+      <div class="input-group">
+        <label>E-mail Profissional</label>
+        <input type="email" [(ngModel)]="email" name="email" placeholder="seu@email.com" required />
+      </div>
+
+      <div class="input-group">
+        <label>Senha</label>
+        <input type="password" [(ngModel)]="senha" name="senha" placeholder="••••••••" required />
+      </div>
+
+      <button type="submit" class="btn-primary submit-btn" [disabled]="loading()">
+        {{ loading() ? 'Aguarde...' : (isRegister() ? 'Criar Conta' : 'Entrar') }}
+      </button>
+    </form>
+
+    <button type="button" class="toggle-link" (click)="toggleMode()">
+      {{ isRegister() ? 'Já possui conta? Fazer login' : 'Primeiro acesso? Cadastre-se' }}
+    </button>
+  </div>
+</div>

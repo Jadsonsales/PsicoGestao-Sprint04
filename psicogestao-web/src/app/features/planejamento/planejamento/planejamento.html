@@ -1,0 +1,84 @@
+<div class="planejamento-container">
+  <header class="page-header">
+    <div>
+      <h1>Planejamento & Precificação</h1>
+      <p>Calcule o valor ideal da sua sessão com base nas metas do consultório</p>
+    </div>
+
+    @if (perfil(); as p) {
+      <div class="perfil-badge">
+        <strong>{{ p.nomeCompleto }}</strong>
+        <span>CRP: {{ p.crp }}</span>
+      </div>
+    }
+  </header>
+
+  @if (mensagemErro()) {
+    <div class="alert error">{{ mensagemErro() }}</div>
+  }
+
+  <div class="grid-layout">
+    <section class="card">
+      <h2>Parâmetros Mensais</h2>
+
+      <form (ngSubmit)="calcularESalvar()">
+        <div class="field">
+          <label for="proLabore">Meta de Pró-Labore Líquido (R$)</label>
+          <input id="proLabore" type="number" step="0.01" [(ngModel)]="metaProLaboreMensal" name="metaProLaboreMensal" required />
+        </div>
+
+        <div class="field">
+          <label for="custoFixo">Custos Fixos da Clínica (R$)</label>
+          <input id="custoFixo" type="number" step="0.01" [(ngModel)]="custoFixoClinicaMensal" name="custoFixoClinicaMensal" required />
+        </div>
+
+        <div class="row-fields">
+          <div class="field">
+            <label for="reserva">Reserva 13º / Férias (%)</label>
+            <input id="reserva" type="number" step="0.01" [(ngModel)]="percentualReserva13Ferias" name="percentualReserva13Ferias" required />
+          </div>
+
+          <div class="field">
+            <label for="impostos">Impostos PJ / IR (%)</label>
+            <input id="impostos" type="number" step="0.01" [(ngModel)]="percentualImpostosPj" name="percentualImpostosPj" required />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="sessoes">Sessões Previstas no Mês</label>
+          <input id="sessoes" type="number" [(ngModel)]="sessoesPrevistasMes" name="sessoesPrevistasMes" min="1" required />
+        </div>
+
+        <button type="submit" class="btn-primary" [disabled]="salvando()">
+          {{ salvando() ? 'Calculando...' : 'Salvar e Calcular Precificação' }}
+        </button>
+      </form>
+    </section>
+
+    <section class="card resultado-card">
+      <h2>Resultado da Precificação</h2>
+
+      @if (resultadoCalculo(); as res) {
+        <div class="alert success">{{ res.mensagem }}</div>
+
+        <div class="destaques">
+          <div class="box-kpi">
+            <span>Faturamento Bruto Necessário</span>
+            <strong>{{ res.faturamentoBrutoNecessario | currency:'BRL' }}</strong>
+            <small>Para cobrir pró-labore, custos, impostos e reserva</small>
+          </div>
+
+          <div class="box-kpi destaque">
+            <span>Valor Sugerido por Sessão</span>
+            <strong>{{ res.valorSugeridoPorSessao | currency:'BRL' }}</strong>
+            <small>Considerando {{ sessoesPrevistasMes }} atendimentos/mês</small>
+          </div>
+        </div>
+      } @else {
+        <p class="empty-state">
+          Preencha os parâmetros ao lado e clique em <strong>Salvar e Calcular Precificação</strong> para visualizar o valor recomendado da sua sessão.
+        </p>
+      }
+    </section>
+  </div>
+</div>

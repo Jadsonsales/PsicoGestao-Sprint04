@@ -1,0 +1,134 @@
+<div class="agenda-container">
+  <header class="page-header">
+    <div>
+      <h1>Agenda Clínica</h1>
+      <p>Agendamentos protegidos por iniciais e sincronizados com Google Calendar</p>
+    </div>
+
+    <button type="button" class="btn-google" (click)="conectarGoogleCalendar()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+      </svg>
+      <span>Conectar Google Calendar</span>
+    </button>
+  </header>
+
+  @if (mensagemSucesso()) {
+    <div class="alert success">{{ mensagemSucesso() }}</div>
+  }
+  @if (mensagemErro()) {
+    <div class="alert error">{{ mensagemErro() }}</div>
+  }
+
+  <div class="grid-layout">
+    <section class="card form-card">
+      <h2>Novo Atendimento</h2>
+
+      <form (ngSubmit)="salvarAgendamento()">
+        <div class="field">
+          <label for="paciente">Paciente</label>
+          <select id="paciente" [(ngModel)]="pacienteId" name="pacienteId" required>
+            <option [ngValue]="null" disabled>Selecione um paciente...</option>
+            @for (p of pacientes(); track p.id) {
+              <option [ngValue]="p.id">
+                {{ p.nomeCompleto }} {{ p.iniciaisAgenda ? '(' + p.iniciaisAgenda + ')' : '' }}
+              </option>
+            }
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="dataInicio">Início da Sessão</label>
+          <input id="dataInicio" type="datetime-local" [(ngModel)]="dataInicio" name="dataInicio" required />
+        </div>
+
+        <div class="row-fields">
+          <div class="field">
+            <label for="duracao">Duração (min)</label>
+            <input id="duracao" type="number" [(ngModel)]="duracaoMinutos" name="duracaoMinutos" min="15" max="180" />
+          </div>
+
+          <div class="field">
+            <label for="modalidade">Modalidade</label>
+            <select id="modalidade" [(ngModel)]="modalidade" name="modalidade">
+              <option value="ONLINE">Online (Meet)</option>
+              <option value="PRESENCIAL">Presencial</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="valor">Valor da Sessão (R$)</label>
+          <input id="valor" type="number" step="0.01" [(ngModel)]="valorSessao" name="valorSessao" min="0" />
+        </div>
+
+        <button type="submit" class="btn-primary" [disabled]="salvando()">
+          {{ salvando() ? 'Agendando...' : 'Confirmar Agendamento' }}
+        </button>
+      </form>
+    </section>
+
+    <section class="card list-card">
+      <h2>Próximos Atendimentos</h2>
+
+      @if (carregando()) {
+        <p class="empty-state">Carregando agenda...</p>
+      } @else if (agendamentos().length === 0) {
+        <p class="empty-state">Nenhum agendamento ativo no momento.</p>
+      } @else {
+        <div class="sessoes-list">
+          @for (item of agendamentos(); track item.id) {
+            <div class="sessao-item">
+              <div class="sessao-info">
+                <div class="topo-info">
+                  <span class="badge-iniciais">{{ item.iniciaisPaciente }}</span>
+                  <span class="badge-modalidade" [class.online]="item.modalidade === 'ONLINE'">
+                    {{ item.modalidade }}
+                  </span>
+                  @if (item.sincronizadoGoogle) {
+                    <span class="badge-sync" title="Sincronizado com Google Calendar">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"/>
+                      </svg>
+                      Google
+                    </span>
+                  }
+                </div>
+
+                <span class="horario">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"/>
+                    <polyline points="12 6 12 12 16 14"/>
+                  </svg>
+                  {{ item.dataInicio | date:'dd/MM/yyyy HH:mm' }} até {{ item.dataFim | date:'HH:mm' }}
+                </span>
+
+                <span class="valor">Valor: {{ item.valorSessao | currency:'BRL' }}</span>
+              </div>
+
+              <div class="sessao-actions">
+                @if (item.googleMeetLink) {
+                  <a [href]="item.googleMeetLink" target="_blank" rel="noopener" class="btn-meet">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <polygon points="23 7 16 12 23 17 23 7"/>
+                      <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+                    </svg>
+                    <span>Entrar no Meet</span>
+                  </a>
+                }
+                <button type="button" class="btn-cancel" (click)="cancelar(item.id)">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"/>
+                    <line x1="6" y1="6" x2="18" y2="18"/>
+                  </svg>
+                  <span>Cancelar</span>
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </section>
+  </div>
+</div>
