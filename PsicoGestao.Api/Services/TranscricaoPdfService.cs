@@ -1,4 +1,4 @@
-using System.Net.Http.Headers;
+using System.Text;
 using System.Text.Json;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
@@ -19,38 +19,65 @@ public class TranscricaoPdfService
 
     public async Task<string> TranscreverAudioAsync(IFormFile arquivoAudio)
     {
-        // Suporta Groq Whisper (gratuito/rápido) ou OpenAI Whisper via variável de ambiente
-        var apiKey = _config["Whisper:ApiKey"];
-        var apiUrl = _config["Whisper:ApiUrl"] ?? "https://api.groq.com/openai/v1/audio/transcriptions";
-        var model = _config["Whisper:Model"] ?? "whisper-large-v3";
+        // Lê a chave da API Gemini configurada no appsettings.json ou no Render (Gemini__ApiKey)
+        var geminiKey = _config["Gemini:ApiKey"];
 
-        if (string.IsNullOrWhiteSpace(apiKey))
+        if (string.IsNullOrWhiteSpace(geminiKey))
         {
-            // Fallback local/acadêmico caso a chave de IA não esteja configurada no ambiente
-            return $"[Transcrição automática simulada do arquivo '{arquivoAudio.FileName}' ({arquivoAudio.Length / 1024} KB) em {DateTime.UtcNow:dd/MM/yyyy HH:mm} UTC. Configure 'Whisper__ApiKey' no Render para transcrição real via IA.]";
+            return $"[Transcrição automática simulada do arquivo '{arquivoAudio.FileName}' ({arquivoAudio.Length / 1024} KB) em {DateTime.UtcNow:dd/MM/yyyy HH:mm} UTC. Configure 'Gemini__ApiKey' para transcrição real via IA.]";
         }
 
-        using var content = new MultipartFormDataContent();
-        await using var stream = arquivoAudio.OpenReadStream();
-        var fileContent = new StreamContent(stream);
-        fileContent.Headers.ContentType = new MediaTypeHeaderValue(arquivoAudio.ContentType ?? "audio/webm");
+        // Converte o stream do áudio para Base64
+        await using var ms = new MemoryStream();
+        await arquivoAudio.CopyToAsync(ms);
+        var base64Audio = Convert.ToBase64String(ms.ToArray());
 
-        content.Add(fileContent, "file", arquivoAudio.FileName);
-        content.Add(new StringContent(model), "model");
-        content.Add(new StringContent("pt"), "language");
+        // Extrai apenas o MIME type base (ex: "audio/webm;codecs=opus" -> "audio/webm")
+        var rawMime = arquivoAudio.ContentType ?? "audio/webm";
+        var mimeType = rawMime.Split(';')[0].Trim();
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, apiUrl);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
-        request.Content = content;
+        var payload = new
+        {
+            contents = new[]
+            {
+                new
+                {
+                    parts = new object[]
+                    {
+                        new
+                        {
+                            text = "Você é um assistente de redação clínica para psicólogos brasileiros (Resolução CFP nº 01/2009). Transcreva fielmente o áudio a seguir, corrija toda a ortografia, acentuação e pontuação para a norma culta da língua portuguesa, remova vícios de oralidade e organize o conteúdo em parágrafos objetivos e técnicos de evolução de prontuário psicológico. Não invente fatos que não estejam no áudio. Retorne apenas o texto final."
+                        },
+                        new
+                        {
+                            inline_data = new
+                            {
+                                mime_type = mimeType,
+                                data = base64Audio
+                            }
+                        }
+                    }
+                }
+            }
+        };
+        var url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
+        using var request = new HttpRequestMessage(HttpMethod.Post, url);
+        request.Headers.Add("x-goog-api-key", geminiKey);
+        request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
 
         var response = await _httpClient.SendAsync(request);
         var json = await response.Content.ReadAsStringAsync();
 
         if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException($"Falha na API de transcrição ({response.StatusCode}): {json}");
+            throw new InvalidOperationException($"Falha na API Gemini ({response.StatusCode}): {json}");
 
         using var doc = JsonDocument.Parse(json);
-        return doc.RootElement.GetProperty("text").GetString() ?? string.Empty;
+        return doc.RootElement
+            .GetProperty("candidates")[0]
+            .GetProperty("content")
+            .GetProperty("parts")[0]
+            .GetProperty("text")
+            .GetString() ?? string.Empty;
     }
 
     public byte[] GerarProntuarioPdf(
@@ -62,6 +89,8 @@ public class TranscricaoPdfService
         string transcricaoOuResumo,
         string? hipoteseDiagnostica)
     {
+        QuestPDF.Settings.License = LicenseType.Community;
+
         return Document.Create(container =>
         {
             container.Page(page =>
@@ -69,7 +98,7 @@ public class TranscricaoPdfService
                 page.Size(PageSizes.A4);
                 page.Margin(2, Unit.Centimetre);
                 page.PageColor(Colors.White);
-                page.DefaultTextStyle(x => x.FontSize(11).FontFamily(Fonts.Arial));
+                page.DefaultTextStyle(x => x.FontSize(11));
 
                 page.Header().Column(col =>
                 {
@@ -92,7 +121,7 @@ public class TranscricaoPdfService
                     col.Spacing(12);
 
                     col.Item().Text("1. Síntese / Transcrição Clínica da Sessão").Bold().FontSize(12);
-                    col.Item().Background(Colors.Grey.Lighten4).Padding(10).Text(transcricaoOuResumo);
+                    col.Item().Background(Colors.Grey.Lighten4).Padding(10).Text(transcricaoOuResumo ?? string.Empty);
 
                     if (!string.IsNullOrWhiteSpace(hipoteseDiagnostica))
                     {

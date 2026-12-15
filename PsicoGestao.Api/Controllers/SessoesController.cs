@@ -9,6 +9,7 @@ using PsicoGestao.Api.Services;
 
 namespace PsicoGestao.Api.Controllers;
 
+// Controller responsável por gerenciar as sessões de pacientes.
 [Authorize]
 [ApiController]
 [Route("api/[controller]")]
@@ -23,6 +24,7 @@ public class SessoesController : ControllerBase
         _pdfService = pdfService;
     }
 
+    // Método auxiliar para obter o ID do profissional autenticado a partir dos claims do usuário.
     private int ObterProfissionalId() =>
         int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -53,6 +55,7 @@ public class SessoesController : ControllerBase
         return Ok(sessoes);
     }
 
+    // Endpoint para registrar uma nova sessão de um paciente.
     [HttpPost]
     public async Task<ActionResult<SessaoResponseDto>> RegistrarSessao(CriarSessaoDto dto)
     {
@@ -97,6 +100,7 @@ public class SessoesController : ControllerBase
         });
     }
 
+    // Endpoint para transcrever um arquivo de áudio enviado pelo profissional e registrar a sessão correspondente.
     [HttpPost("{pacienteId}/transcrever-audio")]
     [Consumes("multipart/form-data")]
     public async Task<ActionResult<SessaoResponseDto>> TranscreverAudioSessao(
@@ -117,22 +121,60 @@ public class SessoesController : ControllerBase
         if (audio is null || audio.Length == 0)
             return BadRequest(new { mensagem = "Nenhum arquivo de áudio válido foi enviado." });
 
-        var textoTranscrito = await _pdfService.TranscreverAudioAsync(audio);
-        var numeroSessao = await _context.Sessoes.CountAsync(s => s.PacienteId == pacienteId) + 1;
-
-        var sessao = new Sessao
+        try
         {
-            PacienteId = pacienteId,
-            NumeroSessao = numeroSessao,
-            DataSessao = DateTime.UtcNow,
-            GravacaoAutorizada = true,
-            AudioDescartado = true, // Descartado da memória após transcrição
-            TranscricaoBruta = textoTranscrito,
-            RelatorioResumo = textoTranscrito,
-            HipoteseDiagnosticaLivre = hipoteseDiagnosticaLivre
-        };
+            var textoTranscrito = await _pdfService.TranscreverAudioAsync(audio);
+            var numeroSessao = await _context.Sessoes.CountAsync(s => s.PacienteId == pacienteId) + 1;
 
-        _context.Sessoes.Add(sessao);
+            var sessao = new Sessao
+            {
+                PacienteId = pacienteId,
+                NumeroSessao = numeroSessao,
+                DataSessao = DateTime.UtcNow,
+                GravacaoAutorizada = true,
+                AudioDescartado = true,
+                TranscricaoBruta = textoTranscrito,
+                RelatorioResumo = textoTranscrito,
+                HipoteseDiagnosticaLivre = hipoteseDiagnosticaLivre
+            };
+
+            _context.Sessoes.Add(sessao);
+            await _context.SaveChangesAsync();
+
+            return Ok(new SessaoResponseDto
+            {
+                Id = sessao.Id,
+                PacienteId = sessao.PacienteId,
+                NumeroSessao = sessao.NumeroSessao,
+                DataSessao = sessao.DataSessao,
+                GravacaoAutorizada = sessao.GravacaoAutorizada,
+                AudioDescartado = sessao.AudioDescartado,
+                TranscricaoBruta = sessao.TranscricaoBruta,
+                RelatorioResumo = sessao.RelatorioResumo,
+                HipoteseDiagnosticaLivre = sessao.HipoteseDiagnosticaLivre
+            });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { mensagem = ex.Message });
+        }
+    }
+
+    // Endpoint para atualizar informações de uma sessão existente.
+    [HttpPut("{sessaoId}")]
+    public async Task<ActionResult<SessaoResponseDto>> AtualizarSessao(int sessaoId, CriarSessaoDto dto)
+    {
+        var profId = ObterProfissionalId();
+        var sessao = await _context.Sessoes
+            .Include(s => s.Paciente)
+            .FirstOrDefaultAsync(s => s.Id == sessaoId && s.Paciente!.ProfissionalId == profId);
+
+        if (sessao is null)
+            return NotFound(new { mensagem = "Sessão não encontrada." });
+
+        sessao.RelatorioResumo = dto.RelatorioResumo ?? sessao.RelatorioResumo;
+        sessao.HipoteseDiagnosticaLivre = dto.HipoteseDiagnosticaLivre;
+
         await _context.SaveChangesAsync();
 
         return Ok(new SessaoResponseDto
@@ -149,6 +191,24 @@ public class SessoesController : ControllerBase
         });
     }
 
+    // Endpoint para excluir um registro de sessão do paciente.
+    [HttpDelete("{sessaoId}")]
+    public async Task<IActionResult> ExcluirSessao(int sessaoId)
+    {
+        var profId = ObterProfissionalId();
+        var sessao = await _context.Sessoes
+            .Include(s => s.Paciente)
+            .FirstOrDefaultAsync(s => s.Id == sessaoId && s.Paciente!.ProfissionalId == profId);
+
+        if (sessao is null)
+            return NotFound(new { mensagem = "Sessão não encontrada." });
+
+        _context.Sessoes.Remove(sessao);
+        await _context.SaveChangesAsync();
+        return NoContent();
+    }
+
+    // Endpoint para baixar o relatório de uma sessão em formato PDF.
     [HttpGet("{sessaoId}/pdf")]
     public async Task<IActionResult> BaixarRelatorioPdf(int sessaoId)
     {

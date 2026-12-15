@@ -1,0 +1,355 @@
+<!-- Container principal do módulo de Prontuário & Consultas -->
+<div class="prontuario-container">
+  <!-- Cabeçalho da página com título e seletor do paciente em atendimento -->
+  <header class="page-header">
+    <div>
+      <h1>Prontuário & Consultas</h1>
+      <p>Transcrição ética de sessões, evolução clínica, anamnese e emissão de PDF</p>
+    </div>
+
+    <!-- Caixa de seleção de paciente e indicador visual de TCLE (CFP/LGPD) -->
+    <div class="paciente-selector-box">
+      <label for="seletorPaciente">Paciente em Atendimento</label>
+      <div class="selector-row">
+        <select
+          id="seletorPaciente"
+          [ngModel]="pacienteSelecionadoId()"
+          (ngModelChange)="selecionarPaciente($event)">
+          @for (p of pacientes(); track p.id) {
+            <option [ngValue]="p.id">{{ p.nomeCompleto }} ({{ p.iniciaisAgenda }})</option>
+          }
+        </select>
+
+        <!-- Exibe selo indicando se o paciente possui consentimento ativo para gravação -->
+        @if (pacienteAtual(); as pac) {
+          @if (pac.consentimentoGravacaoAtivo) {
+            <span class="badge-tcle ativo">TCLE Ativo</span>
+          } @else {
+            <span class="badge-tcle pendente">Sem TCLE</span>
+          }
+        }
+      </div>
+    </div>
+  </header>
+
+  <!-- Alertas de feedback (sucesso ou erro) das operações -->
+  @if (mensagemSucesso()) {
+    <div class="alert success">{{ mensagemSucesso() }}</div>
+  }
+  @if (mensagemErro()) {
+    <div class="alert error">{{ mensagemErro() }}</div>
+  }
+
+  <!-- Estado vazio caso não existam pacientes cadastrados -->
+  @if (pacientes().length === 0) {
+    <div class="card empty-card">
+      <p>Cadastre um paciente primeiro na aba <strong>Pacientes</strong> para iniciar o prontuário.</p>
+    </div>
+  } @else {
+    <!-- Barra de navegação entre as abas de Sessões e Ficha de Anamnese -->
+    <div class="tabs-bar">
+      <button
+        type="button"
+        class="tab-btn"
+        [class.active]="abaAtiva() === 'sessoes'"
+        (click)="abaAtiva.set('sessoes')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+          <line x1="12" y1="19" x2="12" y2="22"/>
+        </svg>
+        <span>Consultas & Transcrição</span>
+      </button>
+
+      <button
+        type="button"
+        class="tab-btn"
+        [class.active]="abaAtiva() === 'anamnese'"
+        (click)="abaAtiva.set('anamnese')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="16" y1="13" x2="8" y2="13"/>
+          <line x1="16" y1="17" x2="8" y2="17"/>
+        </svg>
+        <span>Ficha de Anamnese</span>
+      </button>
+    </div>
+
+    <!-- ==========================================
+         ABA 1: CONSULTAS, TRANSCRIÇÃO E PDF
+         ========================================== -->
+    @if (abaAtiva() === 'sessoes') {
+      <div class="grid-layout">
+        <!-- Coluna Esquerda: Formulário de novo registro (via áudio IA ou manual) -->
+        <section class="card form-card">
+          <h2>Novo Registro de Sessão</h2>
+
+          <!-- Bloco de Transcrição por Áudio (Protegido por TCLE) -->
+          <div class="audio-box" [class.bloqueado]="!pacienteAtual()?.consentimentoGravacaoAtivo">
+            <div class="audio-header">
+              <strong>Transcrição de Áudio (IA)</strong>
+              <span class="etica-tag">CFP / LGPD</span>
+            </div>
+
+            <!-- Libera gravação e upload somente se o TCLE estiver ativo -->
+            @if (pacienteAtual()?.consentimentoGravacaoAtivo) {
+              <p class="audio-desc">
+                Grave a sessão ou envie um arquivo de áudio. O arquivo é descartado automaticamente após gerar o texto editável.
+              </p>
+
+              <div class="audio-controls">
+                @if (!gravando()) {
+                  <button
+                    type="button"
+                    class="btn-record"
+                    [disabled]="processandoAudio()"
+                    (click)="iniciarGravacao()">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="6" fill="currentColor"/>
+                    </svg>
+                    <span>Gravar Áudio</span>
+                  </button>
+                } @else {
+                  <button
+                    type="button"
+                    class="btn-stop"
+                    (click)="pararGravacao()">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect x="6" y="6" width="12" height="12" fill="currentColor"/>
+                    </svg>
+                    <span>Parar e Transcrever ({{ formatarTempo(tempoGravacaoSegundos()) }})</span>
+                  </button>
+                }
+
+                <label class="btn-upload" [class.disabled]="processandoAudio() || gravando()">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <polyline points="17 8 12 3 7 8"/>
+                    <line x1="12" y1="3" x2="12" y2="15"/>
+                  </svg>
+                  <span>Enviar Áudio</span>
+                  <input
+                    type="file"
+                    accept="audio/*"
+                    hidden
+                    [disabled]="processandoAudio() || gravando()"
+                    (change)="aoSelecionarArquivoAudio($event)" />
+                </label>
+              </div>
+
+              @if (processandoAudio()) {
+                <div class="transcrevendo-status">
+                  Transcrevendo áudio com IA e descartando mídia bruta...
+                </div>
+              }
+            } @else {
+              <p class="audio-desc aviso-tcle">
+                Gravação bloqueada: este paciente ainda não possui <strong>TCLE ativo</strong> cadastrado. Utilize o registro manual abaixo.
+              </p>
+            }
+          </div>
+
+          <div class="divider"><span>ou registro manual</span></div>
+
+          <form (ngSubmit)="registrarEvolucaoManual()">
+            <div class="field">
+              <label for="evolucaoManual">Evolução Clínica / Síntese da Sessão</label>
+              <textarea
+                id="evolucaoManual"
+                rows="5"
+                [(ngModel)]="novaEvolucaoTexto"
+                name="novaEvolucaoTexto"
+                placeholder="Descreva de forma objetiva e técnica os pontos trabalhados na sessão..."
+                required></textarea>
+            </div>
+
+            <div class="field">
+              <label for="hipotese">Hipótese Diagnóstica / Observações Técnicas (Opcional)</label>
+              <input
+                id="hipotese"
+                type="text"
+                [(ngModel)]="novaHipoteseTexto"
+                name="novaHipoteseTexto"
+                placeholder="Ex: Sintomas ansiosos relacionados a transição laboral" />
+            </div>
+
+            <button type="submit" class="btn-primary" [disabled]="salvandoSessao() || !novaEvolucaoTexto.trim()">
+              {{ salvandoSessao() ? 'Salvando...' : 'Salvar Evolução Manual' }}
+            </button>
+          </form>
+        </section>
+
+        <!-- Coluna Direita: Histórico de Sessões com Edição, PDF e Exclusão -->
+        <section class="card list-card">
+          <h2>Histórico de Sessões ({{ sessoes().length }})</h2>
+
+          @if (carregandoSessoes()) {
+            <p class="empty-state">Carregando sessões...</p>
+          } @else if (sessoes().length === 0) {
+            <p class="empty-state">Nenhuma sessão registrada para este paciente ainda.</p>
+          } @else {
+            <div class="sessoes-list">
+              @for (s of sessoes(); track s.id) {
+                <article class="sessao-card">
+                  <div class="sessao-topo">
+                    <div class="sessao-meta">
+                      <span class="badge-sessao">Sessão Nº {{ s.numeroSessao | number:'2.0' }}</span>
+                      <span class="data-sessao">{{ s.dataSessao | date:'dd/MM/yyyy HH:mm' }}</span>
+                      @if (s.gravacaoAutorizada) {
+                        <span class="badge-ia" title="Transcrito via IA com descarte do áudio">Transcrição IA</span>
+                      }
+                    </div>
+
+                    <div class="sessao-acoes">
+                      @if (sessaoEmEdicaoId() !== s.id) {
+                        <button type="button" class="btn-outline" (click)="abrirEdicao(s)">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                          </svg>
+                          <span>Editar</span>
+                        </button>
+                      }
+
+                      <button type="button" class="btn-pdf" (click)="exportarPdf(s)">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                          <polyline points="7 10 12 15 17 10"/>
+                          <line x1="12" y1="15" x2="12" y2="3"/>
+                        </svg>
+                        <span>Gerar PDF</span>
+                      </button>
+
+                      <button type="button" class="btn-delete" (click)="excluirSessao(s)" title="Excluir registro de sessão">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="3 6 5 6 21 6"/>
+                          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                        </svg>
+                        <span>Excluir</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  @if (sessaoEmEdicaoId() === s.id) {
+                    <div class="editor-box">
+                      <div class="field">
+                        <label>Editar Síntese / Transcrição Clínica</label>
+                        <textarea rows="6" [(ngModel)]="edicaoResumoTexto"></textarea>
+                      </div>
+
+                      <div class="field">
+                        <label>Hipótese Diagnóstica / Observações Técnicas</label>
+                        <input type="text" [(ngModel)]="edicaoHipoteseTexto" />
+                      </div>
+
+                      <div class="editor-actions">
+                        <button type="button" class="btn-outline" (click)="cancelarEdicao()">Cancelar</button>
+                        <button type="button" class="btn-primary save-inline" [disabled]="salvandoSessao()" (click)="salvarEdicao(s)">
+                          {{ salvandoSessao() ? 'Salvando...' : 'Salvar Alterações' }}
+                        </button>
+                      </div>
+                    </div>
+                  } @else {
+                    <div class="sessao-corpo">
+                      <p class="resumo-texto">{{ s.relatorioResumo }}</p>
+                      @if (s.hipoteseDiagnosticaLivre) {
+                        <div class="hipotese-box">
+                          <strong>Hipótese / Observação:</strong> {{ s.hipoteseDiagnosticaLivre }}
+                        </div>
+                      }
+                    </div>
+                  }
+                </article>
+              }
+            </div>
+          }
+        </section>
+      </div>
+    }
+
+    <!-- ==========================================
+         ABA 2: ANAMNESE ESTRUTURADA
+         ========================================== -->
+    @if (abaAtiva() === 'anamnese') {
+      <section class="card anamnese-card">
+        <div class="anamnese-header">
+          <div>
+            <h2>Ficha de Anamnese Clínica</h2>
+            <p>Registro inicial e histórico estruturado de {{ pacienteAtual()?.nomeCompleto }}</p>
+          </div>
+          @if (anamneseForm.atualizadoEm) {
+            <span class="atualizado-tag">Última atualização: {{ anamneseForm.atualizadoEm | date:'dd/MM/yyyy HH:mm' }}</span>
+          }
+        </div>
+
+        @if (carregandoAnamnese()) {
+          <p class="empty-state">Carregando ficha de anamnese...</p>
+        } @else {
+          <form (ngSubmit)="salvarAnamnese()">
+            <div class="field">
+              <label for="queixa">Queixa Principal / Demanda Inicial *</label>
+              <textarea
+                id="queixa"
+                rows="3"
+                [(ngModel)]="anamneseForm.queixaPrincipal"
+                name="queixaPrincipal"
+                placeholder="Motivo que levou o paciente a buscar acompanhamento psicológico..."
+                required></textarea>
+            </div>
+
+            <div class="anamnese-grid">
+              <div class="field">
+                <label for="histClinico">Histórico Clínico e Uso de Medicações</label>
+                <textarea
+                  id="histClinico"
+                  rows="4"
+                  [(ngModel)]="anamneseForm.historicoClinico"
+                  name="historicoClinico"
+                  placeholder="Acompanhamentos anteriores, psiquiatria, medicações em uso..."></textarea>
+              </div>
+
+              <div class="field">
+                <label for="histFamiliar">Histórico Familiar e Contexto Social</label>
+                <textarea
+                  id="histFamiliar"
+                  rows="4"
+                  [(ngModel)]="anamneseForm.historicoFamiliar"
+                  name="historicoFamiliar"
+                  placeholder="Dinâmica familiar, rede de apoio, rotina laboral/acadêmica..."></textarea>
+              </div>
+            </div>
+
+            <div class="anamnese-grid">
+              <div class="field">
+                <label for="expectativas">Expectativas com a Psicoterapia</label>
+                <textarea
+                  id="expectativas"
+                  rows="3"
+                  [(ngModel)]="anamneseForm.expectativasTerapia"
+                  name="expectativasTerapia"
+                  placeholder="Objetivos esperados pelo paciente ao longo do processo..."></textarea>
+              </div>
+
+              <div class="field">
+                <label for="obsGerais">Observações Gerais do Psicólogo</label>
+                <textarea
+                  id="obsGerais"
+                  rows="3"
+                  [(ngModel)]="anamneseForm.observacoesGerais"
+                  name="observacoesGerais"
+                  placeholder="Impressões iniciais, postura, encaminhamentos..."></textarea>
+              </div>
+            </div>
+
+            <div class="anamnese-footer">
+              <button type="submit" class="btn-primary save-anamnese" [disabled]="salvandoAnamnese() || !anamneseForm.queixaPrincipal.trim()">
+                {{ salvandoAnamnese() ? 'Salvando Anamnese...' : 'Salvar Ficha de Anamnese' }}
+              </button>
+            </div>
+          </form>
+        }
+      </section>
+    }
+  }
+</div>
