@@ -102,6 +102,40 @@
         }
       </button>
 
+      <label class="user-info" title="Clique para escolher uma foto de perfil">
+        <input
+          type="file"
+          accept="image/*"
+          hidden
+          (change)="auth.salvarFotoPerfil($any($event.target).files[0])" />
+
+        <div class="user-avatar-wrapper">
+          <div class="user-avatar">
+            @if (auth.fotoPerfil()) {
+              <img [src]="auth.fotoPerfil()" alt="Foto do profissional" />
+            } @else {
+              <span>{{ auth.obterProfissionalLogado().iniciais }}</span>
+            }
+          </div>
+          <span class="camera-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+              <circle cx="12" cy="13" r="4"/>
+            </svg>
+          </span>
+        </div>
+
+        <div class="user-details">
+          <strong>{{ auth.obterProfissionalLogado().nome }}</strong>
+          @if (auth.obterProfissionalLogado().crp) {
+            <small>CRP {{ auth.obterProfissionalLogado().crp }}</small>
+          }
+          <span class="photo-hint">
+            {{ auth.fotoPerfil() ? 'Alterar foto' : '+ Adicionar foto' }}
+          </span>
+        </div>
+      </label>
+
       <button type="button" class="action-btn logout" (click)="auth.logout()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
           <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>

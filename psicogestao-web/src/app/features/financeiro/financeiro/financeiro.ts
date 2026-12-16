@@ -4,7 +4,8 @@ import { FormsModule } from '@angular/forms';
 import {
   FinanceiroService,
   MovimentacaoItem,
-  ResumoFinanceiro
+  ResumoFinanceiro,
+  CriarMovimentacaoRequest,
 } from '../../../core/services/financeiro';
 
 @Component({
@@ -12,96 +13,97 @@ import {
   standalone: true,
   imports: [CommonModule, FormsModule],
   templateUrl: './financeiro.html',
-  styleUrl: './financeiro.scss'
+  styleUrl: './financeiro.scss',
 })
 export class Financeiro implements OnInit {
   private financeiroService = inject(FinanceiroService);
 
-  // Signals reativos para o modo zoneless do Angular v22
-  resumo = signal<ResumoFinanceiro>({
-    receitasPagas: 0,
-    receitasPendentes: 0,
-    despesas: 0,
-    saldoLiquido: 0
-  });
-  movimentacoes = signal<MovimentacaoItem[]>([]);
   carregando = signal(false);
   salvando = signal(false);
   mensagemSucesso = signal('');
   mensagemErro = signal('');
 
-  // Campos vinculados ao formulário de novo lançamento
-  tipo = 'DESPESA';
+  movimentacoes = signal<MovimentacaoItem[]>([]);
+  resumo = signal<ResumoFinanceiro>({
+    receitasPagas: 0,
+    receitasPendentes: 0,
+    despesas: 0,
+    saldoLiquido: 0,
+  });
+
+  // Campos do formulário de novo lançamento
+  tipo: 'DESPESA' | 'RECEITA' = 'DESPESA';
   categoria = '';
   descricao = '';
   valor: number | null = null;
-  dataVencimento = '';
+  dataVencimento = new Date().toISOString().split('T')[0];
   pago = true;
 
   ngOnInit(): void {
     this.carregarDados();
   }
 
-  // Busca o resumo e a tabela de lançamentos na API .NET
   carregarDados(): void {
     this.carregando.set(true);
-
     this.financeiroService.listarMovimentacoes().subscribe({
-      next: (dados) => {
-        this.resumo.set(dados.resumo);
-        this.movimentacoes.set(dados.movimentacoes);
+      next: (res) => {
+        this.resumo.set(res.resumo);
+        this.movimentacoes.set(res.movimentacoes);
         this.carregando.set(false);
       },
       error: () => {
-        this.mensagemErro.set('Não foi possível carregar os dados financeiros.');
+        this.mensagemErro.set('Não foi possível carregar as movimentações financeiras.');
         this.carregando.set(false);
-      }
+      },
     });
   }
 
-  // Envia um novo lançamento manual (despesa ou receita extra)
   registrarMovimentacao(): void {
-    if (!this.categoria || !this.descricao || !this.valor || !this.dataVencimento) {
-      this.mensagemErro.set('Preencha todos os campos obrigatórios do lançamento.');
-      return;
-    }
+    if (!this.valor || this.valor <= 0) return;
 
     this.salvando.set(true);
     this.mensagemErro.set('');
     this.mensagemSucesso.set('');
 
-    this.financeiroService.criarMovimentacao({
+    const payload: CriarMovimentacaoRequest = {
       tipo: this.tipo,
-      categoria: this.categoria,
-      descricao: this.descricao,
-      valor: Number(this.valor),
-      dataVencimento: `${this.dataVencimento}T00:00:00`,
-      pago: this.pago
-    }).subscribe({
+      categoria: this.categoria.trim(),
+      descricao: this.descricao.trim(),
+      valor: this.valor,
+      dataVencimento: this.dataVencimento,
+      pago: this.pago,
+    };
+
+    this.financeiroService.criarMovimentacao(payload).subscribe({
       next: () => {
-        this.salvando.set(false);
         this.mensagemSucesso.set('Lançamento registrado com sucesso!');
-        // Limpa os campos após salvar
         this.categoria = '';
         this.descricao = '';
         this.valor = null;
+        this.salvando.set(false);
         this.carregarDados();
       },
-      error: () => {
+      error: (err) => {
+        this.mensagemErro.set(err?.error?.mensagem || 'Erro ao registrar lançamento.');
         this.salvando.set(false);
-        this.mensagemErro.set('Erro ao salvar lançamento financeiro.');
-      }
+      },
     });
   }
 
-  // Dá baixa (marca como pago) em uma cobrança gerada pela agenda ou lançamento pendente
   darBaixa(id: number): void {
     this.financeiroService.marcarComoPago(id).subscribe({
       next: () => {
-        this.mensagemSucesso.set('Pagamento confirmado com sucesso!');
+        this.mensagemSucesso.set('Pagamento confirmado!');
         this.carregarDados();
       },
-      error: () => this.mensagemErro.set('Não foi possível confirmar o pagamento.')
+      error: () => {
+        this.mensagemErro.set('Não foi possível dar baixa neste lançamento.');
+      },
     });
+  }
+
+  // Abre a janela de impressão/PDF limpa configurada via @media print no CSS
+  exportarExtratoPdf(): void {
+    window.print();
   }
 }

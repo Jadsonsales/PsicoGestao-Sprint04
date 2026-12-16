@@ -1,10 +1,14 @@
+<!-- Container principal da tela de Planejamento & Precificação -->
 <div class="planejamento-container">
+
+  <!-- Cabeçalho da página com título à esquerda e identificação do psicólogo à direita -->
   <header class="page-header">
     <div>
       <h1>Planejamento & Precificação</h1>
       <p>Calcule o valor ideal da sua sessão com base nas metas do consultório</p>
     </div>
 
+    <!-- Exibe o nome completo e o CRP carregados da API -->
     @if (perfil(); as p) {
       <div class="perfil-badge">
         <strong>{{ p.nomeCompleto }}</strong>
@@ -13,25 +17,32 @@
     }
   </header>
 
+  <!-- Alerta de erro exibido caso ocorra falha de comunicação ou validação -->
   @if (mensagemErro()) {
     <div class="alert error">{{ mensagemErro() }}</div>
   }
 
+  <!-- Grade principal de 2 colunas no desktop (formulário à esquerda e resultado à direita) -->
   <div class="grid-layout">
+
+    <!-- Cartão 1: Formulário de entrada dos parâmetros financeiros mensais -->
     <section class="card">
       <h2>Parâmetros Mensais</h2>
 
       <form (ngSubmit)="calcularESalvar()">
+        <!-- Meta de ganho líquido mensal desejada pelo profissional -->
         <div class="field">
           <label for="proLabore">Meta de Pró-Labore Líquido (R$)</label>
           <input id="proLabore" type="number" step="0.01" [(ngModel)]="metaProLaboreMensal" name="metaProLaboreMensal" required />
         </div>
 
+        <!-- Despesas fixas mensais do consultório (aluguel, internet, plataformas, etc.) -->
         <div class="field">
           <label for="custoFixo">Custos Fixos da Clínica (R$)</label>
           <input id="custoFixo" type="number" step="0.01" [(ngModel)]="custoFixoClinicaMensal" name="custoFixoClinicaMensal" required />
         </div>
 
+        <!-- Linha com 2 campos lado a lado: percentuais de reserva e impostos -->
         <div class="row-fields">
           <div class="field">
             <label for="reserva">Reserva 13º / Férias (%)</label>
@@ -44,23 +55,28 @@
           </div>
         </div>
 
+        <!-- Quantidade estimada de atendimentos realizados por mês -->
         <div class="field">
           <label for="sessoes">Sessões Previstas no Mês</label>
           <input id="sessoes" type="number" [(ngModel)]="sessoesPrevistasMes" name="sessoesPrevistasMes" min="1" required />
         </div>
 
+        <!-- Botão de envio que salva os parâmetros no backend e dispara o cálculo -->
         <button type="submit" class="btn-primary" [disabled]="salvando()">
           {{ salvando() ? 'Calculando...' : 'Salvar e Calcular Precificação' }}
         </button>
       </form>
     </section>
 
+    <!-- Cartão 2: Exibição do faturamento necessário e do valor sugerido por sessão -->
     <section class="card resultado-card">
       <h2>Resultado da Precificação</h2>
 
       @if (resultadoCalculo(); as res) {
+        <!-- Mensagem de confirmação retornada pela API -->
         <div class="alert success">{{ res.mensagem }}</div>
 
+        <!-- Indicadores principais do cálculo -->
         <div class="destaques">
           <div class="box-kpi">
             <span>Faturamento Bruto Necessário</span>
@@ -68,6 +84,7 @@
             <small>Para cobrir pró-labore, custos, impostos e reserva</small>
           </div>
 
+          <!-- Destaque visual para o valor unitário recomendado da sessão -->
           <div class="box-kpi destaque">
             <span>Valor Sugerido por Sessão</span>
             <strong>{{ res.valorSugeridoPorSessao | currency:'BRL' }}</strong>
@@ -75,8 +92,9 @@
           </div>
         </div>
       } @else {
+        <!-- Estado inicial antes do primeiro cálculo -->
         <p class="empty-state">
-          Preencha os parâmetros ao lado e clique em <strong>Salvar e Calcular Precificação</strong> para visualizar o valor recomendado da sua sessão.
+          Preencha os parâmetros e clique em <strong>Salvar e Calcular Precificação</strong> para visualizar o valor recomendado da sua sessão.
         </p>
       }
     </section>

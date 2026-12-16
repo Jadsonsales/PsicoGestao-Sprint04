@@ -1,18 +1,26 @@
+<!-- Container principal da tela de autenticação (Login e Cadastro) -->
 <div class="auth-wrapper">
+
+  <!-- Botão flutuante no canto superior para alternar entre Modo Claro e Modo Escuro -->
   <button type="button" class="theme-fab" (click)="theme.toggleTheme()" title="Alternar tema">
     @if (theme.isDark()) {
+      <!-- Ícone de Sol (exibido quando o tema escuro está ativo) -->
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
         <circle cx="12" cy="12" r="4"/>
         <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
       </svg>
     } @else {
+      <!-- Ícone de Lua (exibido quando o tema claro está ativo) -->
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
         <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
       </svg>
     }
   </button>
 
+  <!-- Cartão central do formulário -->
   <div class="auth-card">
+
+    <!-- Cabeçalho com logotipo, nome da plataforma e subtítulo dinâmico -->
     <div class="auth-header">
       <div class="logo-mark">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -24,6 +32,7 @@
       <p>{{ isRegister() ? 'Crie sua conta clínica profissional' : 'Acesse seu consultório digital' }}</p>
     </div>
 
+    <!-- Alertas de feedback (mensagens de erro ou confirmação) -->
     @if (erro()) {
       <div class="alert error">{{ erro() }}</div>
     }
@@ -31,29 +40,54 @@
       <div class="alert success">{{ sucesso() }}</div>
     }
 
+    <!-- Formulário de Login / Cadastro -->
     <form (ngSubmit)="onSubmit()">
+
+      <!-- Campos exclusivos do modo de Cadastro -->
       @if (isRegister()) {
         <div class="input-group">
           <label>Nome Completo</label>
-          <input type="text" [(ngModel)]="nome" name="nome" placeholder="Dra. Isadora Santos" required />
+          <input
+            type="text"
+            [(ngModel)]="nome"
+            name="nome"
+            placeholder="Digite seu nome completo"
+            required />
         </div>
 
         <div class="input-group">
           <label>Registro CRP</label>
-          <input type="text" [(ngModel)]="crp" name="crp" placeholder="03/36828" required />
+          <input
+            type="text"
+            [(ngModel)]="crp"
+            name="crp"
+            placeholder="Ex: 00/00000"
+            required />
         </div>
       }
 
+      <!-- Campos comuns a Login e Cadastro -->
       <div class="input-group">
         <label>E-mail Profissional</label>
-        <input type="email" [(ngModel)]="email" name="email" placeholder="seu@email.com" required />
+        <input
+          type="email"
+          [(ngModel)]="email"
+          name="email"
+          placeholder="Digite seu e-mail profissional"
+          required />
       </div>
 
       <div class="input-group">
         <label>Senha</label>
-        <input type="password" [(ngModel)]="senha" name="senha" placeholder="••••••••" required />
+        <input
+          type="password"
+          [(ngModel)]="senha"
+          name="senha"
+          placeholder="Digite sua senha"
+          required />
       </div>
 
+      <!-- Consentimento obrigatório de LGPD e sigilo ético (CFP) no cadastro -->
       @if (isRegister()) {
         <div class="lgpd-group">
           <label class="lgpd-label">
@@ -65,6 +99,7 @@
         </div>
       }
 
+      <!-- Botão de envio (desabilitado durante carregamento ou sem aceite da LGPD no cadastro) -->
       <button
         type="submit"
         class="btn-primary submit-btn"
@@ -73,6 +108,7 @@
       </button>
     </form>
 
+    <!-- Botão para alternar entre as telas de Login e Cadastro -->
     <button type="button" class="toggle-link" (click)="toggleMode()">
       {{ isRegister() ? 'Já possui conta? Fazer login' : 'Primeiro acesso? Cadastre-se' }}
     </button>

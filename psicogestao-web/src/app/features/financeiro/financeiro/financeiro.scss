@@ -167,10 +167,63 @@
   }
 }
 
+.list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+  flex-wrap: wrap;
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.btn-export-pdf {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.48rem 0.85rem;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  background-color: var(--accent-soft);
+  color: var(--accent-soft-text);
+  border: 1px solid var(--accent-primary);
+  transition: opacity 0.2s ease, transform 0.1s ease;
+
+  &:hover:not(:disabled) {
+    opacity: 0.88;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+/* Ajuste responsivo do par Valor + Vencimento que estourava o card no mobile */
 .row-fields {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.75rem;
+
+  .field {
+    min-width: 0;
+
+    input {
+      width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+  }
+
+  @media (max-width: 480px) {
+    grid-template-columns: 1fr;
+  }
 }
 
 .checkbox-field {
@@ -299,4 +352,30 @@ table {
   border-radius: 10px;
   margin-bottom: 1.25rem;
   font-size: 0.88rem;
+}
+
+@media print {
+  /* Esconde menu lateral, formulário de lançamento e botões na impressão/PDF */
+  ::ng-deep .sidebar,
+  .form-card,
+  .btn-export-pdf,
+  .btn-pagar,
+  th:last-child,
+  td:last-child {
+    display: none !important;
+  }
+
+  ::ng-deep .main-content {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+  }
+
+  .grid-layout {
+    display: block !important;
+  }
+
+  .cards-resumo {
+    grid-template-columns: repeat(4, 1fr) !important;
+  }
 }

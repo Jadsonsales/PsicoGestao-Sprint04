@@ -2,14 +2,14 @@ import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { AuthService } from '../../core/services/auth';
-import { ThemeService } from '../../core/services/theme';
+import { AuthService } from '../../../core/services/auth';
+import { ThemeService } from '../../../core/services/theme';
 
 /**
- * Componente responsável pela autenticação e registo de profissionais:
+ * Componente responsável pela autenticação e cadastro de profissionais:
  * - Alterna entre o modo de Login e Criação de Conta (Cadastro)
- * - Valida o aceite obrigatório dos Termos de Uso e LGPD no registo
- * - Gere o feedback visual de carregamento, sucesso e erros
+ * - Valida o aceite obrigatório dos Termos de Uso e LGPD no cadastro
+ * - Realiza login automático após o cadastro (via token retornado pelo AuthService)
  */
 @Component({
   selector: 'app-login',
@@ -21,13 +21,13 @@ import { ThemeService } from '../../core/services/theme';
 export class Login {
   private authService = inject(AuthService);
   private router = inject(Router);
-  
+
   // Serviço público para controlar o tema claro/escuro no botão flutuante do HTML
   theme = inject(ThemeService);
 
-  // Controla se o formulário está em modo de Registo (true) ou Login (false)
+  // Controla se o formulário está em modo de Cadastro (true) ou Login (false)
   isRegister = signal(false);
-  
+
   // Indicador de carregamento e mensagens de alerta na interface
   loading = signal(false);
   erro = signal('');
@@ -66,28 +66,37 @@ export class Login {
       }
 
       if (!this.nome.trim() || !this.crp.trim() || !this.email.trim() || !this.senha.trim()) {
-        this.erro.set('Preencha todos os campos obrigatórios para o registo.');
+        this.erro.set('Preencha todos os campos obrigatórios para o cadastro.');
         return;
       }
 
       this.loading.set(true);
 
-      this.authService.registrar({
-        nome: this.nome.trim(),
+      this.authService.register({
+        nomeCompleto: this.nome.trim(),
         crp: this.crp.trim(),
         email: this.email.trim(),
         senha: this.senha
       }).subscribe({
-        next: () => {
+        next: (res) => {
           this.loading.set(false);
-          this.isRegister.set(false);
-          this.aceiteLgpd = false;
-          this.senha = '';
-          this.sucesso.set('Conta criada com sucesso! Faça login para aceder ao consultório.');
+          if (res?.token) {
+            this.router.navigate(['/']);
+          } else {
+            this.isRegister.set(false);
+            this.aceiteLgpd = false;
+            this.senha = '';
+            this.sucesso.set('Conta criada com sucesso! Faça login para acessar o consultório.');
+          }
         },
-        error: (err) => {
+        error: (err: any) => {
           this.loading.set(false);
-          this.erro.set(err?.error?.mensagem || 'Erro ao criar conta. Verifique os dados informados.');
+          // Evita exibir stack trace técnico caso o servidor retorne erro 500 em texto puro
+          const msgCurta = typeof err?.error === 'string' && err.error.length < 150
+            ? err.error
+            : err?.error?.mensagem;
+
+          this.erro.set(msgCurta || 'Não foi possível criar a conta. Verifique se o e-mail ou CRP já estão cadastrados.');
         }
       });
 
@@ -106,9 +115,9 @@ export class Login {
       }).subscribe({
         next: () => {
           this.loading.set(false);
-          this.router.navigate(['/agenda']);
+          this.router.navigate(['/']);
         },
-        error: (err) => {
+        error: (err: any) => {
           this.loading.set(false);
           this.erro.set(err?.error?.mensagem || 'E-mail ou senha inválidos.');
         }
