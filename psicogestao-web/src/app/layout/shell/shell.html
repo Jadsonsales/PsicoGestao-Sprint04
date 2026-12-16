@@ -63,6 +63,30 @@
     </nav>
 
     <div class="sidebar-footer">
+      <div class="accent-selector">
+        <span class="accent-label">Cor do tema</span>
+        <div class="accent-swatches">
+          @for (preset of theme.accentPresets; track preset.hex) {
+            <button
+              type="button"
+              class="swatch-btn"
+              [style.background-color]="preset.hex"
+              [class.active]="theme.accentColor().toLowerCase() === preset.hex.toLowerCase()"
+              [title]="preset.name"
+              (click)="theme.setAccent(preset.hex)">
+            </button>
+          }
+
+          <label class="custom-swatch-btn" title="Cor personalizada">
+            <input
+              type="color"
+              [value]="theme.accentColor()"
+              (input)="theme.setAccent($any($event.target).value)" />
+            <span>+</span>
+          </label>
+        </div>
+      </div>
+
       <button type="button" class="action-btn" (click)="theme.toggleTheme()">
         @if (theme.isDark()) {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">

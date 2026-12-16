@@ -1,6 +1,9 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
 :root {
+  /* Cor escolhida pelo usuário (Padrão: Teal) */
+  --accent-base: #14b8a6;
+
   /* Tema Claro (Clinical Serenity) */
   --bg-app: #f8fafc;
   --bg-surface: #ffffff;
@@ -9,17 +12,19 @@
   --bg-input: #ffffff;
 
   --border-color: #e2e8f0;
-  --border-focus: #0d9488;
 
   --text-primary: #0f172a;
   --text-secondary: #475569;
   --text-muted: #94a3b8;
 
-  --accent-primary: #0d9488;
-  --accent-primary-hover: #0f766e;
-  --accent-soft: #ccfbf1;
-  --accent-soft-text: #0f766e;
+  /* Variações dinâmicas para o tema claro (mais escuras para ter bom contraste) */
+  --accent-primary: color-mix(in srgb, var(--accent-base), black 12%);
+  --accent-primary-hover: color-mix(in srgb, var(--accent-base), black 25%);
+  --border-focus: var(--accent-primary);
+  --accent-soft: color-mix(in srgb, var(--accent-base), transparent 86%);
+  --accent-soft-text: color-mix(in srgb, var(--accent-base), black 30%);
 
+  /* Semânticas */
   --success-bg: #dcfce7;
   --success-text: #15803d;
   --warning-bg: #fef3c7;
@@ -31,8 +36,11 @@
   --shadow-md: 0 10px 25px -5px rgba(15, 23, 42, 0.06), 0 4px 10px -3px rgba(15, 23, 42, 0.03);
 }
 
-[data-theme='dark'] {
+
   /* Tema Escuro (Midnight Slate) */
+
+/*
+[data-theme='dark'] {
   --bg-app: #0b1120;
   --bg-surface: #111827;
   --bg-surface-subtle: #1e293b;
@@ -58,6 +66,43 @@
   --danger-bg: rgba(239, 68, 68, 0.16);
   --danger-text: #f87171;
 
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 12px 30px rgba(0, 0, 0, 0.45);
+} */
+
+[data-theme='dark'] {
+  /* Cor escolhida pelo usuário (Padrão: Teal) */
+  --accent-base: #14b8a6;
+
+  /* Base Escura (Midnight Slate) */
+  --bg-app: #0b1120;
+  --bg-surface: #111827;
+  --bg-surface-subtle: #1e293b;
+  --bg-sidebar: #0f172a;
+  --bg-input: #0f172a;
+  --border-color: #1e293b;
+
+  /* Textos */
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+
+  /* Variações geradas automaticamente a partir da cor do usuário */
+  --accent-primary: var(--accent-base);
+  --accent-primary-hover: color-mix(in srgb, var(--accent-base), white 20%);
+  --border-focus: var(--accent-primary-hover);
+  --accent-soft: color-mix(in srgb, var(--accent-base), transparent 85%);
+  --accent-soft-text: color-mix(in srgb, var(--accent-base), white 40%);
+
+  /* Semânticas */
+  --success-bg: rgba(22, 163, 74, 0.16);
+  --success-text: #4ade80;
+  --warning-bg: rgba(245, 158, 11, 0.16);
+  --warning-text: #fbbf24;
+  --danger-bg: rgba(239, 68, 68, 0.16);
+  --danger-text: #f87171;
+
+  /* Sombras */
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
   --shadow-md: 0 12px 30px rgba(0, 0, 0, 0.45);
 }
