@@ -28,14 +28,20 @@ public class AuthController : ControllerBase
     [HttpPost("cadastro")]
     public async Task<ActionResult<AuthResponseDto>> Cadastro(CadastroProfissionalDto dto)
     {
-        if (await _context.Profissionais.AnyAsync(p => p.Email == dto.Email))
+        var emailNormalizado = dto.Email.Trim();
+        var crpNormalizado = dto.Crp.Trim();
+
+        if (await _context.Profissionais.AnyAsync(p => p.Email == emailNormalizado))
             return BadRequest(new { mensagem = "Já existe um profissional cadastrado com este e-mail." });
+
+        if (await _context.Profissionais.AnyAsync(p => p.Crp == crpNormalizado))
+            return BadRequest(new { mensagem = "Já existe um profissional cadastrado com este registro CRP." });
 
         var profissional = new Profissional
         {
-            NomeCompleto = dto.NomeCompleto,
-            Crp = dto.Crp,
-            Email = dto.Email,
+            NomeCompleto = dto.NomeCompleto.Trim(),
+            Crp = crpNormalizado,
+            Email = emailNormalizado,
             AbordagemTeorica = dto.AbordagemTeorica,
             Perfil = "PSICOLOGO"
         };
@@ -43,7 +49,15 @@ public class AuthController : ControllerBase
         profissional.SenhaHash = _hasher.HashPassword(profissional, dto.Senha);
 
         _context.Profissionais.Add(profissional);
-        await _context.SaveChangesAsync();
+
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            return BadRequest(new { mensagem = "Não foi possível concluir o cadastro. Verifique se o e-mail ou CRP já estão em uso." });
+        }
 
         return Ok(GerarTokenResponse(profissional));
     }
@@ -51,7 +65,7 @@ public class AuthController : ControllerBase
     [HttpPost("login")]
     public async Task<ActionResult<AuthResponseDto>> Login(LoginDto dto)
     {
-        var profissional = await _context.Profissionais.FirstOrDefaultAsync(p => p.Email == dto.Email);
+        var profissional = await _context.Profissionais.FirstOrDefaultAsync(p => p.Email == dto.Email.Trim());
         if (profissional is null)
             return Unauthorized(new { mensagem = "E-mail ou senha inválidos." });
 
