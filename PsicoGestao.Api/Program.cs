@@ -2,6 +2,8 @@ using System.Text;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using PsicoGestao.Api.Data;
@@ -90,10 +92,28 @@ builder.Services.AddScoped<PsicoGestao.Api.Services.GoogleCalendarService>();
 
 var app = builder.Build(); // Constrói o aplicativo web com base nas configurações definidas anteriormente, preparando-o para iniciar o servidor web e processar as requisições HTTP.
 
-using (var scope = app.Services.CreateScope()) // Cria um escopo de serviço para garantir que os serviços sejam resolvidos corretamente durante a inicialização do aplicativo. Isso é útil para garantir que o contexto do banco de dados seja criado e configurado corretamente antes de iniciar o servidor web.
+using (var scope = app.Services.CreateScope()) // Cria um escopo de serviço para garantir que os serviços sejam resolvidos corretamente durante a inicialização do aplicativo.
 {
-    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>(); // Obtém uma instância do contexto do banco de dados a partir do provedor de serviços, garantindo que o contexto seja resolvido corretamente durante a inicialização do aplicativo.
-    db.Database.EnsureCreated();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    var creator = db.Database.GetService<IRelationalDatabaseCreator>();
+
+    try
+    {
+        if (!creator.CanConnect())
+        {
+            Console.WriteLine("Nao foi possivel conectar ao banco de dados.");
+        }
+        else
+        {
+            creator.CreateTables();
+            Console.WriteLine("Tabelas criadas com sucesso no Supabase!");
+        }
+    }
+    catch (Exception ex)
+    {
+        // Se as tabelas já existirem, ignora o erro para a API subir normalmente
+        Console.WriteLine($"Aviso ao criar tabelas (podem ja existir): {ex.Message}");
+    }
 }
 
 app.UseSwagger(); // Adiciona o middleware do Swagger à aplicação, permitindo que os desenvolvedores visualizem e testem os endpoints disponíveis na API por meio da interface do Swagger.
