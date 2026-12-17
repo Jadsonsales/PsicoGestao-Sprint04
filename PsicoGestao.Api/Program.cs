@@ -7,6 +7,9 @@ using Microsoft.OpenApi;
 using PsicoGestao.Api.Data;
 using QuestPDF.Infrastructure; 
 
+// Habilita comportamento legado de timestamps no PostgreSQL (evita erros com DateTime.Kind = Local/Unspecified)
+AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+
 // Este é o ponto de entrada principal da aplicação. Ele configura os serviços, middlewares e inicia o servidor web.
 var builder = WebApplication.CreateBuilder(args); // Configura o construtor do aplicativo web, que é responsável por configurar os serviços e middlewares necessários para a aplicação.
 QuestPDF.Settings.License = LicenseType.Community; // Define a licença do QuestPDF como Community
@@ -57,10 +60,19 @@ var defaultDb = builder.Environment.IsProduction() // Verifica se o ambiente de 
     ? "Data Source=/tmp/psico_clinica.db" // Define a string de conexão padrão para o banco de dados SQLite em produção, apontando para o arquivo localizado em /tmp/psico_clinica.db.
     : "Data Source=psico_clinica.db"; // Define a string de conexão padrão para o banco de dados SQLite em desenvolvimento, apontando para o arquivo localizado em psico_clinica.db.
 
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? defaultDb; // Obtém a string de conexão do banco de dados a partir da configuração, ou utiliza a string de conexão padrão definida anteriormente se não estiver configurada. Isso permite que a aplicação se conecte ao banco de dados SQLite corretamente, independentemente do ambiente de execução.
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? defaultDb; // Obtém a string de conexão do banco de dados a partir da configuração, ou utiliza a string de conexão padrão definida anteriormente se não estiver configurada.
 
-builder.Services.AddDbContext<AppDbContext>(options => // Adiciona o contexto do banco de dados à aplicação, permitindo que os repositórios e serviços acessem o banco de dados SQLite corretamente.
-    options.UseSqlite(connectionString)); // Configura o contexto do banco de dados para utilizar o provedor SQLite com a string de conexão definida anteriormente, garantindo que a aplicação se conecte ao banco de dados SQLite corretamente.
+builder.Services.AddDbContext<AppDbContext>(options => // Adiciona o contexto do banco de dados à aplicação, usando PostgreSQL (Supabase) quando a string contiver Host= ou SQLite caso contrário.
+{
+    if (connectionString.Contains("Host=", StringComparison.OrdinalIgnoreCase))
+    {
+        options.UseNpgsql(connectionString);
+    }
+    else
+    {
+        options.UseSqlite(connectionString);
+    }
+});
 
 builder.Services.AddCors(options => // Adiciona suporte ao CORS (Cross-Origin Resource Sharing) à aplicação, permitindo que a API seja acessada por clientes hospedados em diferentes domínios. Isso é útil para permitir que aplicativos web front-end consumam a API sem restrições de origem.'
 {

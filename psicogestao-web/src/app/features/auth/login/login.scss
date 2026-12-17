@@ -49,20 +49,21 @@
   text-align: center;
   margin-bottom: 1.75rem;
 
-  .logo-mark {
-    width: 48px;
-    height: 48px;
+ .logo-mark {
+    width: 140px; // mais largo para o logo caber bem
+    height: 64px;
     margin: 0 auto 1rem;
     border-radius: 14px;
-    background: var(--accent-soft);
-    color: var(--accent-primary);
+    background: transparent; // tira o fundo roxo quadrado atrás do logo
     display: flex;
     align-items: center;
     justify-content: center;
+    overflow: hidden;
 
-    svg {
-      width: 24px;
-      height: 24px;
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain; // mostra o logo inteiro sem cortar
     }
   }
 

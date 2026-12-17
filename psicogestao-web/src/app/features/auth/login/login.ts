@@ -33,6 +33,9 @@ export class Login {
   erro = signal('');
   sucesso = signal('');
 
+  // Controla a visibilidade da senha no campo (olho aberto/fechado)
+  mostrarSenha = signal(false);
+
   // Campos vinculados ao formulário via [(ngModel)]
   nome = '';
   crp = '';
@@ -42,13 +45,14 @@ export class Login {
 
   /**
    * Alterna entre as telas de Login e Cadastro,
-   * limpando alertas anteriores e o aceite da LGPD.
+   * limpando alertas anteriores, o aceite da LGPD e a visibilidade da senha.
    */
   toggleMode(): void {
     this.isRegister.update(atual => !atual);
     this.erro.set('');
     this.sucesso.set('');
     this.aceiteLgpd = false;
+    this.mostrarSenha.set(false);
   }
 
   /**
@@ -86,6 +90,7 @@ export class Login {
             this.isRegister.set(false);
             this.aceiteLgpd = false;
             this.senha = '';
+            this.mostrarSenha.set(false);
             this.sucesso.set('Conta criada com sucesso! Faça login para acessar o consultório.');
           }
         },
