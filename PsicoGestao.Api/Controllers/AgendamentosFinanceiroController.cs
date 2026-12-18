@@ -43,16 +43,96 @@ public class AgendamentosController : ControllerBase
     public async Task<IActionResult> GoogleCallback([FromQuery] string code, [FromQuery] string state)
     {
         if (!int.TryParse(state, out var profId))
-            return BadRequest("Identificador do profissional inválido.");
+            return Content(GerarHtmlResultado(
+                false,
+                "Link inválido",
+                "Identificador do profissional inválido. Tente conectar novamente pelo sistema."
+            ), "text/html");
 
         var profissional = await _context.Profissionais.FindAsync(profId);
-        if (profissional is null) return NotFound("Profissional não encontrado.");
+        if (profissional is null)
+            return Content(GerarHtmlResultado(
+                false,
+                "Profissional não encontrado",
+                "Não foi possível localizar sua conta no PsicoGestão."
+            ), "text/html");
 
-        var refreshToken = await _googleCalendar.TrocarCodigoPorRefreshTokenAsync(code);
-        profissional.GoogleRefreshToken = refreshToken;
-        await _context.SaveChangesAsync();
+        try
+        {
+            var refreshToken = await _googleCalendar.TrocarCodigoPorRefreshTokenAsync(code);
+            profissional.GoogleRefreshToken = refreshToken;
+            await _context.SaveChangesAsync();
 
-        return Ok(new { mensagem = "Google Calendar conectado e sincronizado com sucesso! Pode fechar esta aba." });
+            return Content(GerarHtmlResultado(
+                true,
+                "Google Calendar conectado!",
+                "Sua conta foi sincronizada com sucesso ao <strong>PsicoGestão</strong>. Você já pode fechar esta aba e voltar para o sistema."
+            ), "text/html");
+        }
+        catch
+        {
+            return Content(GerarHtmlResultado(
+                false,
+                "Erro ao conectar",
+                "Não foi possível concluir a autorização com o Google. Feche esta aba e tente novamente."
+            ), "text/html");
+        }
+    }
+
+    private static string GerarHtmlResultado(bool sucesso, string titulo, string mensagem)
+    {
+        var corPrincipal = sucesso ? "#059669" : "#dc2626";
+        var corFundoIcone = sucesso ? "#d1fae5" : "#fee2e2";
+        var icone = sucesso ? "✓" : "✕";
+
+        return $$"""
+        <!DOCTYPE html>
+        <html lang="pt-BR">
+        <head>
+          <meta charset="UTF-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+          <title>PsicoGestão - {{titulo}}</title>
+          <style>
+            * { box-sizing: border-box; }
+            body {
+              margin: 0;
+              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+              background: linear-gradient(135deg, #f0f9f4 0%, #e5e7eb 100%);
+              display: flex; align-items: center; justify-content: center;
+              min-height: 100vh; padding: 16px; color: #1f2937;
+            }
+            .card {
+              background: #fff; border-radius: 20px; padding: 36px 28px;
+              max-width: 400px; width: 100%; text-align: center;
+              box-shadow: 0 12px 30px rgba(0,0,0,0.08);
+            }
+            .icon {
+              width: 68px; height: 68px; background: {{corFundoIcone}}; color: {{corPrincipal}};
+              border-radius: 50%; display: flex; align-items: center; justify-content: center;
+              font-size: 34px; font-weight: bold; margin: 0 auto 20px;
+            }
+            h1 { font-size: 22px; margin: 0 0 10px; color: #111827; }
+            p { font-size: 15px; color: #6b7280; margin: 0 0 28px; line-height: 1.5; }
+            button {
+              background: {{corPrincipal}}; color: #fff; border: none; border-radius: 12px;
+              padding: 14px 24px; font-size: 15px; font-weight: 600; cursor: pointer;
+              width: 100%; transition: opacity 0.2s;
+            }
+            button:active { opacity: 0.85; }
+            .brand { margin-top: 20px; font-size: 12px; color: #9ca3af; }
+          </style>
+        </head>
+        <body>
+          <div class="card">
+            <div class="icon">{{icone}}</div>
+            <h1>{{titulo}}</h1>
+            <p>{{mensagem}}</p>
+            <button onclick="window.close()">Fechar aba</button>
+            <div class="brand">PsicoGestão</div>
+          </div>
+        </body>
+        </html>
+        """;
     }
 
     // ==========================================
