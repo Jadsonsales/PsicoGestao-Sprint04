@@ -349,7 +349,7 @@ export class Prontuario implements OnInit, OnDestroy {
     });
   }
 
-  // Salva ou atualiza a Ficha de Anamnese do paciente
+  // Salva ou atualiza a Ficha de Anamnese do paciente e limpa os campos após salvar
   salvarAnamnese(): void {
     const id = this.pacienteSelecionadoId();
     if (!id || !this.anamneseForm.queixaPrincipal.trim()) return;
@@ -361,7 +361,15 @@ export class Prontuario implements OnInit, OnDestroy {
     this.clinicoService.salvarAnamnese(id, this.anamneseForm).subscribe({
       next: (salva) => {
         this.salvandoAnamnese.set(false);
-        this.anamneseForm = { ...salva };
+        this.anamneseForm = {
+          pacienteId: id,
+          queixaPrincipal: '',
+          historicoClinico: '',
+          historicoFamiliar: '',
+          expectativasTerapia: '',
+          observacoesGerais: '',
+          atualizadoEm: salva.atualizadoEm
+        };
         this.mensagemSucesso.set('Ficha de Anamnese salva com sucesso.');
       },
       error: () => {
