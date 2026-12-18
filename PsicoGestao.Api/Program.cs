@@ -89,6 +89,8 @@ builder.Services.AddHttpClient<PsicoGestao.Api.Services.TranscricaoPdfService>()
 
 // Adiciona o serviço do Google Calendar
 builder.Services.AddScoped<PsicoGestao.Api.Services.GoogleCalendarService>();
+// Adiciona o serviço de armazenamento Supabase
+builder.Services.AddHttpClient<SupabaseStorageService>();
 
 var app = builder.Build(); // Constrói o aplicativo web com base nas configurações definidas anteriormente, preparando-o para iniciar o servidor web e processar as requisições HTTP.
 

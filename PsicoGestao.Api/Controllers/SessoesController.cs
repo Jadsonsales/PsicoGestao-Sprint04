@@ -17,14 +17,18 @@ public class SessoesController : ControllerBase
 {
     private readonly AppDbContext _context;
     private readonly TranscricaoPdfService _pdfService;
+    private readonly SupabaseStorageService _storageService;
 
-    public SessoesController(AppDbContext context, TranscricaoPdfService pdfService)
+    public SessoesController(
+        AppDbContext context,
+        TranscricaoPdfService pdfService,
+        SupabaseStorageService storageService)
     {
         _context = context;
         _pdfService = pdfService;
+        _storageService = storageService;
     }
 
-    // Método auxiliar para obter o ID do profissional autenticado a partir dos claims do usuário.
     private int ObterProfissionalId() =>
         int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -55,7 +59,6 @@ public class SessoesController : ControllerBase
         return Ok(sessoes);
     }
 
-    // Endpoint para registrar uma nova sessão de um paciente.
     [HttpPost]
     public async Task<ActionResult<SessaoResponseDto>> RegistrarSessao(CriarSessaoDto dto)
     {
@@ -100,7 +103,6 @@ public class SessoesController : ControllerBase
         });
     }
 
-    // Endpoint para transcrever um arquivo de áudio enviado pelo profissional e registrar a sessão correspondente.
     [HttpPost("{pacienteId}/transcrever-audio")]
     [Consumes("multipart/form-data")]
     public async Task<ActionResult<SessaoResponseDto>> TranscreverAudioSessao(
@@ -160,7 +162,6 @@ public class SessoesController : ControllerBase
         }
     }
 
-    // Endpoint para atualizar informações de uma sessão existente.
     [HttpPut("{sessaoId}")]
     public async Task<ActionResult<SessaoResponseDto>> AtualizarSessao(int sessaoId, CriarSessaoDto dto)
     {
@@ -191,7 +192,6 @@ public class SessoesController : ControllerBase
         });
     }
 
-    // Endpoint para excluir um registro de sessão do paciente.
     [HttpDelete("{sessaoId}")]
     public async Task<IActionResult> ExcluirSessao(int sessaoId)
     {
@@ -203,12 +203,15 @@ public class SessoesController : ControllerBase
         if (sessao is null)
             return NotFound(new { mensagem = "Sessão não encontrada." });
 
+        var caminhoPdf = $"paciente-{sessao.PacienteId}/sessao-{sessao.NumeroSessao:D2}.pdf";
+        await _storageService.RemoverArquivoAsync(caminhoPdf);
+
         _context.Sessoes.Remove(sessao);
         await _context.SaveChangesAsync();
         return NoContent();
     }
 
-    // Endpoint para baixar o relatório de uma sessão em formato PDF.
+    // Gera o PDF, salva cópia no Supabase Storage privado e devolve para download
     [HttpGet("{sessaoId}/pdf")]
     public async Task<IActionResult> BaixarRelatorioPdf(int sessaoId)
     {
@@ -232,7 +235,27 @@ public class SessoesController : ControllerBase
             sessao.HipoteseDiagnosticaLivre
         );
 
+        var caminhoNoBucket = $"paciente-{sessao.PacienteId}/sessao-{sessao.NumeroSessao:D2}.pdf";
+        await _storageService.UploadPdfAsync(pdfBytes, caminhoNoBucket);
+
         var nomeArquivo = $"Prontuario_{sessao.Paciente.IniciaisAgenda}_Sessao_{sessao.NumeroSessao:D2}.pdf";
         return File(pdfBytes, "application/pdf", nomeArquivo);
+    }
+
+    // Gera um link temporário assinado (5 minutos) direto do Supabase Storage privado
+    [HttpGet("{sessaoId}/pdf-url")]
+    public async Task<IActionResult> ObterUrlPdfAssinada(int sessaoId)
+    {
+        var profId = ObterProfissionalId();
+        var sessao = await _context.Sessoes
+            .Include(s => s.Paciente)
+            .FirstOrDefaultAsync(s => s.Id == sessaoId && s.Paciente!.ProfissionalId == profId);
+
+        if (sessao is null)
+            return NotFound(new { mensagem = "Sessão não encontrada." });
+
+        var caminhoNoBucket = $"paciente-{sessao.PacienteId}/sessao-{sessao.NumeroSessao:D2}.pdf";
+        var urlAssinada = await _storageService.GerarUrlAssinadaAsync(caminhoNoBucket, 300);
+        return Ok(new { url = urlAssinada, expiraEmSegundos = 300 });
     }
 }
