@@ -19,7 +19,6 @@ public class TranscricaoPdfService
 
     public async Task<string> TranscreverAudioAsync(IFormFile arquivoAudio)
     {
-        // Lê a chave da API Gemini configurada no appsettings.json ou no Render (Gemini__ApiKey)
         var geminiKey = _config["Gemini:ApiKey"];
 
         if (string.IsNullOrWhiteSpace(geminiKey))
@@ -27,12 +26,10 @@ public class TranscricaoPdfService
             return $"[Transcrição automática simulada do arquivo '{arquivoAudio.FileName}' ({arquivoAudio.Length / 1024} KB) em {DateTime.UtcNow:dd/MM/yyyy HH:mm} UTC. Configure 'Gemini__ApiKey' para transcrição real via IA.]";
         }
 
-        // Converte o stream do áudio para Base64
         await using var ms = new MemoryStream();
         await arquivoAudio.CopyToAsync(ms);
         var base64Audio = Convert.ToBase64String(ms.ToArray());
 
-        // Extrai apenas o MIME type base (ex: "audio/webm;codecs=opus" -> "audio/webm")
         var rawMime = arquivoAudio.ContentType ?? "audio/webm";
         var mimeType = rawMime.Split(';')[0].Trim();
 
@@ -46,7 +43,12 @@ public class TranscricaoPdfService
                     {
                         new
                         {
-                            text = "Você é um assistente de redação clínica para psicólogos brasileiros (Resolução CFP nº 01/2009). Transcreva fielmente o áudio a seguir, corrija toda a ortografia, acentuação e pontuação para a norma culta da língua portuguesa, remova vícios de oralidade e organize o conteúdo em parágrafos objetivos e técnicos de evolução de prontuário psicológico. Não invente fatos que não estejam no áudio. Retorne apenas o texto final."
+                            text = "Você é um transcritor literal (verbatim) de áudio em português do Brasil. " +
+                                   "Transcreva EXATAMENTE palavra por palavra o que é dito no áudio. " +
+                                   "NÃO resuma, NÃO reescreva em linguagem técnica, NÃO complemente, NÃO omita frases, " +
+                                   "NÃO adicione introduções, conclusões ou comentários e NÃO invente nenhuma informação. " +
+                                   "Apenas aplique pontuação e acentuação corretas para facilitar a leitura. " +
+                                   "Se algum trecho estiver inaudível, escreva [inaudível]. Retorne somente a transcrição."
                         },
                         new
                         {
@@ -58,8 +60,13 @@ public class TranscricaoPdfService
                         }
                     }
                 }
+            },
+            generationConfig = new
+            {
+                temperature = 0.0
             }
         };
+
         var url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
         using var request = new HttpRequestMessage(HttpMethod.Post, url);
         request.Headers.Add("x-goog-api-key", geminiKey);

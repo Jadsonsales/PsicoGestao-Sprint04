@@ -52,13 +52,10 @@ public class GoogleCalendarService
         Paciente paciente,
         Agendamento agendamento)
     {
-        // Se o psicólogo ainda não vinculou a conta Google, mantém o funcionamento local sem quebrar o agendamento
+        // Se o psicólogo ainda não vinculou a conta Google, não gera link falso do Meet
         if (string.IsNullOrWhiteSpace(profissional.GoogleRefreshToken))
         {
-            var fakeMeet = agendamento.Modalidade == "ONLINE"
-                ? $"https://meet.google.com/sim-{Guid.NewGuid().ToString()[..8]}"
-                : null;
-            return (null, fakeMeet);
+            return (null, null);
         }
 
         var flow = CriarFlow();
@@ -98,9 +95,7 @@ public class GoogleCalendarService
             };
         }
 
-        var request = service.Events.Insert(novoEvento, "primary");
-
-        // Gera link real do Google Meet automaticamente se a modalidade for ONLINE
+        // Preenche ConferenceData ANTES do Insert para garantir a criação da sala real do Google Meet
         if (agendamento.Modalidade == "ONLINE")
         {
             novoEvento.ConferenceData = new ConferenceData
@@ -111,6 +106,12 @@ public class GoogleCalendarService
                     ConferenceSolutionKey = new ConferenceSolutionKey { Type = "hangoutsMeet" }
                 }
             };
+        }
+
+        var request = service.Events.Insert(novoEvento, "primary");
+
+        if (agendamento.Modalidade == "ONLINE")
+        {
             request.ConferenceDataVersion = 1;
         }
 
