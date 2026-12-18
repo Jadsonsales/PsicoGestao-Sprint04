@@ -275,22 +275,29 @@ public class SessoesController : ControllerBase
             !arquivo.FileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
             return BadRequest(new { mensagem = "Apenas arquivos PDF são permitidos." });
 
-        using var ms = new MemoryStream();
-        await arquivo.CopyToAsync(ms);
-        var pdfBytes = ms.ToArray();
-
-        var nomeLimpo = Path.GetFileNameWithoutExtension(arquivo.FileName).Replace(" ", "_");
-        var caminhoNoBucket = $"paciente-{pacienteId}/anexos/{DateTime.UtcNow:yyyyMMddHHmmss}_{nomeLimpo}.pdf";
-
-        await _storageService.UploadPdfAsync(pdfBytes, caminhoNoBucket);
-        var urlTemporaria = await _storageService.GerarUrlAssinadaAsync(caminhoNoBucket, 300);
-
-        return Ok(new
+        try
         {
-            mensagem = "PDF enviado com sucesso!",
-            caminho = caminhoNoBucket,
-            url = urlTemporaria
-        });
+            using var ms = new MemoryStream();
+            await arquivo.CopyToAsync(ms);
+            var pdfBytes = ms.ToArray();
+
+            var nomeLimpo = Path.GetFileNameWithoutExtension(arquivo.FileName).Replace(" ", "_");
+            var caminhoNoBucket = $"paciente-{pacienteId}/anexos/{DateTime.UtcNow:yyyyMMddHHmmss}_{nomeLimpo}.pdf";
+
+            await _storageService.UploadPdfAsync(pdfBytes, caminhoNoBucket);
+            var urlTemporaria = await _storageService.GerarUrlAssinadaAsync(caminhoNoBucket, 300);
+
+            return Ok(new
+            {
+                mensagem = "PDF enviado com sucesso!",
+                caminho = caminhoNoBucket,
+                url = urlTemporaria
+            });
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, new { mensagem = ex.Message });
+        }
     }
 
     // Lista todos os PDFs enviados manualmente para o paciente
@@ -301,8 +308,15 @@ public class SessoesController : ControllerBase
         var pertence = await _context.Pacientes.AnyAsync(p => p.Id == pacienteId && p.ProfissionalId == profId);
         if (!pertence) return Forbid();
 
-        var lista = await _storageService.ListarArquivosAsync($"paciente-{pacienteId}/anexos");
-        return Ok(lista);
+        try
+        {
+            var lista = await _storageService.ListarArquivosAsync($"paciente-{pacienteId}/anexos");
+            return Ok(lista);
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, new { mensagem = ex.Message });
+        }
     }
 
     // Gera link assinado temporário (5 min) para abrir/baixar qualquer anexo
@@ -316,7 +330,14 @@ public class SessoesController : ControllerBase
         if (!caminho.StartsWith($"paciente-{pacienteId}/"))
             return Forbid();
 
-        var url = await _storageService.GerarUrlAssinadaAsync(caminho, 300);
-        return Ok(new { url, expiraEmSegundos = 300 });
+        try
+        {
+            var url = await _storageService.GerarUrlAssinadaAsync(caminho, 300);
+            return Ok(new { url, expiraEmSegundos = 300 });
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, new { mensagem = ex.Message });
+        }
     }
 }
