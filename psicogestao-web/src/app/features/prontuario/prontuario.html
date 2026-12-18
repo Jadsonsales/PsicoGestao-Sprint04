@@ -46,7 +46,7 @@
       <p>Cadastre um paciente primeiro na aba <strong>Pacientes</strong> para iniciar o prontuário.</p>
     </div>
   } @else {
-    <!-- Barra de navegação entre as abas de Sessões e Ficha de Anamnese -->
+    <!-- Barra de navegação entre as abas de Sessões, Ficha de Anamnese e Documentos PDF -->
     <div class="tabs-bar">
       <button
         type="button"
@@ -73,6 +73,19 @@
           <line x1="16" y1="17" x2="8" y2="17"/>
         </svg>
         <span>Ficha de Anamnese</span>
+      </button>
+
+      <button
+        type="button"
+        class="tab-btn"
+        [class.active]="abaAtiva() === 'documentos'"
+        (click)="abaAtiva.set('documentos')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        <span>Documentos PDF ({{ anexosPdf().length }})</span>
       </button>
     </div>
 
@@ -348,6 +361,68 @@
               </button>
             </div>
           </form>
+        }
+      </section>
+    }
+
+    <!-- ==========================================
+         ABA 3: DOCUMENTOS PDF (UPLOAD E LISTAGEM)
+         ========================================== -->
+    @if (abaAtiva() === 'documentos') {
+      <section class="card documentos-card">
+        <div class="anamnese-header">
+          <div>
+            <h2>Documentos PDF</h2>
+            <p>Envie TCLE assinado, laudos e prontuários externos de {{ pacienteAtual()?.nomeCompleto }}</p>
+          </div>
+
+          <label class="btn-upload" [class.disabled]="enviandoPdf()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            <span>{{ enviandoPdf() ? 'Enviando...' : 'Enviar PDF' }}</span>
+            <input
+              type="file"
+              accept="application/pdf,.pdf"
+              hidden
+              [disabled]="enviandoPdf()"
+              (change)="aoSelecionarArquivoPdf($event)" />
+          </label>
+        </div>
+
+        @if (carregandoAnexos()) {
+          <p class="empty-state">Carregando documentos...</p>
+        } @else if (anexosPdf().length === 0) {
+          <p class="empty-state">Nenhum documento PDF enviado para este paciente ainda.</p>
+        } @else {
+          <div class="sessoes-list">
+            @for (doc of anexosPdf(); track doc.caminho) {
+              <article class="sessao-card">
+                <div class="sessao-topo" style="margin-bottom: 0; padding-bottom: 0; border-bottom: none;">
+                  <div class="sessao-meta">
+                    <span class="badge-sessao">PDF</span>
+                    <strong>{{ doc.nome }}</strong>
+                    @if (doc.criadoEm) {
+                      <span class="data-sessao">{{ doc.criadoEm | date:'dd/MM/yyyy HH:mm' }}</span>
+                    }
+                  </div>
+
+                  <div class="sessao-acoes">
+                    <button type="button" class="btn-pdf" (click)="abrirAnexoPdf(doc)">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                        <polyline points="15 3 21 3 21 9"/>
+                        <line x1="10" y1="14" x2="21" y2="3"/>
+                      </svg>
+                      <span>Abrir PDF</span>
+                    </button>
+                  </div>
+                </div>
+              </article>
+            }
+          </div>
         }
       </section>
     }

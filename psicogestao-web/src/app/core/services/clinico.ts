@@ -45,7 +45,16 @@ export interface AnamneseClinica {
 }
 
 /**
- * Serviço responsável pela comunicação com os endpoints clínicos da API (Sessões e Anamnese).
+ * Representa um documento PDF enviado manualmente para o Supabase Storage privado.
+ */
+export interface AnexoPdf {
+  nome: string;
+  caminho: string;
+  criadoEm?: string | null;
+}
+
+/**
+ * Serviço responsável pela comunicação com os endpoints clínicos da API (Sessões, Anamnese e PDFs).
  */
 @Injectable({ providedIn: 'root' })
 export class ClinicoService {
@@ -94,6 +103,32 @@ export class ClinicoService {
     return this.http.get(`${this.sessoesUrl}/${sessaoId}/pdf`, {
       responseType: 'blob'
     });
+  }
+
+  // --- DOCUMENTOS PDF (SUPABASE STORAGE PRIVADO) ---
+
+  // Faz upload manual de um arquivo PDF (TCLE assinado, laudos, prontuários externos)
+  uploadPdfAnexo(pacienteId: number, arquivo: File) {
+    const formData = new FormData();
+    formData.append('arquivo', arquivo);
+
+    return this.http.post<{ mensagem: string; caminho: string; url: string }>(
+      `${this.sessoesUrl}/paciente/${pacienteId}/upload-pdf`,
+      formData
+    );
+  }
+
+  // Lista todos os PDFs enviados manualmente para o paciente
+  listarAnexosPdf(pacienteId: number) {
+    return this.http.get<AnexoPdf[]>(`${this.sessoesUrl}/paciente/${pacienteId}/anexos`);
+  }
+
+  // Gera um link assinado temporário (5 minutos) para abrir/visualizar o PDF
+  obterUrlAnexo(pacienteId: number, caminho: string) {
+    return this.http.get<{ url: string; expiraEmSegundos: number }>(
+      `${this.sessoesUrl}/paciente/${pacienteId}/anexos/url`,
+      { params: { caminho } }
+    );
   }
 
   // --- ANAMNESE ---

@@ -5,7 +5,8 @@ import { PacientesService, PacienteResponse } from '../../core/services/paciente
 import {
   ClinicoService,
   SessaoClinica,
-  AnamneseClinica
+  AnamneseClinica,
+  AnexoPdf
 } from '../../core/services/clinico';
 
 /**
@@ -14,6 +15,7 @@ import {
  * - Gravação e transcrição de áudio via IA (com descarte automático da mídia)
  * - Registro, edição, exclusão e exportação em PDF de evoluções clínicas
  * - Preenchimento e atualização da Ficha de Anamnese
+ * - Upload, listagem e visualização de Documentos PDF (Supabase Storage privado)
  */
 @Component({
   selector: 'app-prontuario',
@@ -29,7 +31,7 @@ export class Prontuario implements OnInit, OnDestroy {
   // Estado reativo do paciente selecionado e controle de abas
   pacientes = signal<PacienteResponse[]>([]);
   pacienteSelecionadoId = signal<number | null>(null);
-  abaAtiva = signal<'sessoes' | 'anamnese'>('sessoes');
+  abaAtiva = signal<'sessoes' | 'anamnese' | 'documentos'>('sessoes');
 
   // Retorna os dados completos do paciente atualmente selecionado
   pacienteAtual = computed(() =>
@@ -70,6 +72,11 @@ export class Prontuario implements OnInit, OnDestroy {
     observacoesGerais: ''
   };
 
+  // Estado da aba de Documentos PDF (anexos externos no Supabase Storage)
+  anexosPdf = signal<AnexoPdf[]>([]);
+  carregandoAnexos = signal(false);
+  enviandoPdf = signal(false);
+
   // Mensagens de feedback visual para o usuário
   mensagemSucesso = signal('');
   mensagemErro = signal('');
@@ -99,13 +106,14 @@ export class Prontuario implements OnInit, OnDestroy {
     });
   }
 
-  // Atualiza o paciente ativo e carrega suas sessões e ficha de anamnese
+  // Atualiza o paciente ativo e carrega suas sessões, anamnese e anexos PDF
   selecionarPaciente(id: number): void {
     this.pacienteSelecionadoId.set(Number(id));
     this.sessaoEmEdicaoId.set(null);
     this.limparMensagens();
     this.carregarSessoes();
     this.carregarAnamnese();
+    this.carregarAnexosPdf();
   }
 
   // Lista o histórico de sessões clínicas do paciente selecionado
@@ -321,7 +329,7 @@ export class Prontuario implements OnInit, OnDestroy {
     });
   }
 
-  // Carrega os dados da Ficha de Anamnese do paciente selecionado
+  // Carrega apenas a data da última atualização e mantém o formulário em branco
   carregarAnamnese(): void {
     const id = this.pacienteSelecionadoId();
     if (!id) return;
@@ -329,18 +337,15 @@ export class Prontuario implements OnInit, OnDestroy {
     this.carregandoAnamnese.set(true);
     this.clinicoService.obterAnamnese(id).subscribe({
       next: (dados) => {
-        if (dados) {
-          this.anamneseForm = { ...dados };
-        } else {
-          this.anamneseForm = {
-            pacienteId: id,
-            queixaPrincipal: '',
-            historicoClinico: '',
-            historicoFamiliar: '',
-            expectativasTerapia: '',
-            observacoesGerais: ''
-          };
-        }
+        this.anamneseForm = {
+          pacienteId: id,
+          queixaPrincipal: '',
+          historicoClinico: '',
+          historicoFamiliar: '',
+          expectativasTerapia: '',
+          observacoesGerais: '',
+          atualizadoEm: dados?.atualizadoEm
+        };
         this.carregandoAnamnese.set(false);
       },
       error: () => {
@@ -375,6 +380,70 @@ export class Prontuario implements OnInit, OnDestroy {
       error: () => {
         this.salvandoAnamnese.set(false);
         this.mensagemErro.set('Erro ao salvar a Anamnese.');
+      }
+    });
+  }
+
+  // Lista os PDFs enviados manualmente para o paciente
+  carregarAnexosPdf(): void {
+    const id = this.pacienteSelecionadoId();
+    if (!id) return;
+
+    this.carregandoAnexos.set(true);
+    this.clinicoService.listarAnexosPdf(id).subscribe({
+      next: (lista) => {
+        this.anexosPdf.set(lista);
+        this.carregandoAnexos.set(false);
+      },
+      error: () => {
+        this.carregandoAnexos.set(false);
+      }
+    });
+  }
+
+  // Envia um arquivo PDF selecionado para o Supabase Storage privado
+  aoSelecionarArquivoPdf(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const arquivo = input.files?.[0];
+    const id = this.pacienteSelecionadoId();
+    if (!arquivo || !id) return;
+
+    if (arquivo.type !== 'application/pdf' && !arquivo.name.toLowerCase().endsWith('.pdf')) {
+      this.mensagemErro.set('Apenas arquivos PDF são permitidos.');
+      input.value = '';
+      return;
+    }
+
+    this.enviandoPdf.set(true);
+    this.limparMensagens();
+
+    this.clinicoService.uploadPdfAnexo(id, arquivo).subscribe({
+      next: () => {
+        this.enviandoPdf.set(false);
+        this.mensagemSucesso.set('PDF enviado com sucesso para o armazenamento seguro!');
+        this.carregarAnexosPdf();
+        input.value = '';
+      },
+      error: (err) => {
+        this.enviandoPdf.set(false);
+        this.mensagemErro.set(err?.error?.mensagem || 'Erro ao enviar o arquivo PDF.');
+        input.value = '';
+      }
+    });
+  }
+
+  // Solicita link assinado (5 min) e abre o PDF em nova aba
+  abrirAnexoPdf(anexo: AnexoPdf): void {
+    const id = this.pacienteSelecionadoId();
+    if (!id) return;
+
+    this.limparMensagens();
+    this.clinicoService.obterUrlAnexo(id, anexo.caminho).subscribe({
+      next: (res) => {
+        window.open(res.url, '_blank', 'noopener,noreferrer');
+      },
+      error: () => {
+        this.mensagemErro.set('Não foi possível gerar o link seguro para visualizar o PDF.');
       }
     });
   }
