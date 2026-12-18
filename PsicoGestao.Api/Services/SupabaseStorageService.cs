@@ -38,7 +38,6 @@ public class SupabaseStorageService
             throw new InvalidOperationException($"Erro ao enviar PDF para o Supabase Storage ({response.StatusCode}): {erro}");
         }
 
-        // Retorna o caminho salvo no bucket (ex: "paciente-12/sessao-01.pdf")
         return caminhoArquivo;
     }
 
@@ -64,6 +63,52 @@ public class SupabaseStorageService
         using var doc = JsonDocument.Parse(json);
         var signedUrl = doc.RootElement.GetProperty("signedURL").GetString();
         return $"{_supabaseUrl}/storage/v1{signedUrl}";
+    }
+
+    public async Task<List<object>> ListarArquivosAsync(string prefixoPasta)
+    {
+        var url = $"{_supabaseUrl}/storage/v1/object/list/{_bucket}";
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, url);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _serviceRoleKey);
+        request.Headers.Add("apikey", _serviceRoleKey);
+        request.Content = new StringContent(
+            JsonSerializer.Serialize(new
+            {
+                prefix = prefixoPasta,
+                limit = 100,
+                offset = 0,
+                sortBy = new { column = "created_at", order = "desc" }
+            }),
+            Encoding.UTF8,
+            "application/json"
+        );
+
+        var response = await _httpClient.SendAsync(request);
+        var json = await response.Content.ReadAsStringAsync();
+
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException($"Erro ao listar PDFs ({response.StatusCode}): {json}");
+
+        var resultado = new List<object>();
+        using var doc = JsonDocument.Parse(json);
+
+        foreach (var item in doc.RootElement.EnumerateArray())
+        {
+            var nome = item.GetProperty("name").GetString() ?? "";
+            if (string.IsNullOrWhiteSpace(nome) || nome == ".emptyFolderPlaceholder")
+                continue;
+
+            var caminhoCompleto = $"{prefixoPasta.TrimEnd('/')}/{nome}";
+            resultado.Add(new
+            {
+                nome,
+                caminho = caminhoCompleto,
+                criadoEm = item.TryGetProperty("created_at", out var c) ? c.GetString() : null
+            });
+        }
+
+        return resultado;
     }
 
     public async Task RemoverArquivoAsync(string caminhoArquivo)

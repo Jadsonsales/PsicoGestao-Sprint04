@@ -258,4 +258,65 @@ public class SessoesController : ControllerBase
         var urlAssinada = await _storageService.GerarUrlAssinadaAsync(caminhoNoBucket, 300);
         return Ok(new { url = urlAssinada, expiraEmSegundos = 300 });
     }
+
+    // Upload manual de qualquer PDF (TCLE assinado, laudos, prontuários externos)
+    [HttpPost("paciente/{pacienteId}/upload-pdf")]
+    [Consumes("multipart/form-data")]
+    public async Task<IActionResult> UploadPdfPaciente(int pacienteId, IFormFile arquivo)
+    {
+        var profId = ObterProfissionalId();
+        var pertence = await _context.Pacientes.AnyAsync(p => p.Id == pacienteId && p.ProfissionalId == profId);
+        if (!pertence) return Forbid();
+
+        if (arquivo is null || arquivo.Length == 0)
+            return BadRequest(new { mensagem = "Selecione um arquivo PDF válido." });
+
+        if (!arquivo.ContentType.Equals("application/pdf", StringComparison.OrdinalIgnoreCase) &&
+            !arquivo.FileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+            return BadRequest(new { mensagem = "Apenas arquivos PDF são permitidos." });
+
+        using var ms = new MemoryStream();
+        await arquivo.CopyToAsync(ms);
+        var pdfBytes = ms.ToArray();
+
+        var nomeLimpo = Path.GetFileNameWithoutExtension(arquivo.FileName).Replace(" ", "_");
+        var caminhoNoBucket = $"paciente-{pacienteId}/anexos/{DateTime.UtcNow:yyyyMMddHHmmss}_{nomeLimpo}.pdf";
+
+        await _storageService.UploadPdfAsync(pdfBytes, caminhoNoBucket);
+        var urlTemporaria = await _storageService.GerarUrlAssinadaAsync(caminhoNoBucket, 300);
+
+        return Ok(new
+        {
+            mensagem = "PDF enviado com sucesso!",
+            caminho = caminhoNoBucket,
+            url = urlTemporaria
+        });
+    }
+
+    // Lista todos os PDFs enviados manualmente para o paciente
+    [HttpGet("paciente/{pacienteId}/anexos")]
+    public async Task<IActionResult> ListarAnexosPdf(int pacienteId)
+    {
+        var profId = ObterProfissionalId();
+        var pertence = await _context.Pacientes.AnyAsync(p => p.Id == pacienteId && p.ProfissionalId == profId);
+        if (!pertence) return Forbid();
+
+        var lista = await _storageService.ListarArquivosAsync($"paciente-{pacienteId}/anexos");
+        return Ok(lista);
+    }
+
+    // Gera link assinado temporário (5 min) para abrir/baixar qualquer anexo
+    [HttpGet("paciente/{pacienteId}/anexos/url")]
+    public async Task<IActionResult> ObterUrlAnexo(int pacienteId, [FromQuery] string caminho)
+    {
+        var profId = ObterProfissionalId();
+        var pertence = await _context.Pacientes.AnyAsync(p => p.Id == pacienteId && p.ProfissionalId == profId);
+        if (!pertence) return Forbid();
+
+        if (!caminho.StartsWith($"paciente-{pacienteId}/"))
+            return Forbid();
+
+        var url = await _storageService.GerarUrlAssinadaAsync(caminho, 300);
+        return Ok(new { url, expiraEmSegundos = 300 });
+    }
 }
