@@ -8,6 +8,7 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using PsicoGestao.Api.Data;
 using QuestPDF.Infrastructure; 
+using PsicoGestao.Api.Services;
 
 // Habilita comportamento legado de timestamps no PostgreSQL (evita erros com DateTime.Kind = Local/Unspecified)
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
