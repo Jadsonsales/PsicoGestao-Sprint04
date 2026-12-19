@@ -1,3 +1,359 @@
+.financeiro-container {
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.page-header {
+  margin-bottom: 1.75rem;
+
+  h1 {
+    margin: 0;
+    font-size: 1.55rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  p {
+    margin: 0.3rem 0 0;
+    font-size: 0.88rem;
+  }
+}
+
+.cards-resumo {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+
+  @media (max-width: 900px) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  @media (max-width: 520px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.kpi-card {
+  padding: 1.25rem;
+  border-radius: 14px;
+  border-left-width: 4px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+
+  .kpi-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    span {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+  }
+
+  .kpi-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  strong {
+    font-size: 1.45rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  &.receita {
+    border-left-color: var(--success-text) !important;
+    .kpi-icon {
+      background-color: var(--success-bg);
+      color: var(--success-text);
+    }
+    strong {
+      color: var(--success-text);
+    }
+  }
+
+  &.pendente {
+    border-left-color: var(--warning-text) !important;
+    .kpi-icon {
+      background-color: var(--warning-bg);
+      color: var(--warning-text);
+    }
+    strong {
+      color: var(--warning-text);
+    }
+  }
+
+  &.despesa {
+    border-left-color: var(--danger-text) !important;
+    .kpi-icon {
+      background-color: var(--danger-bg);
+      color: var(--danger-text);
+    }
+    strong {
+      color: var(--danger-text);
+    }
+  }
+
+  &.saldo {
+    border-left-color: var(--accent-primary) !important;
+    .kpi-icon {
+      background-color: var(--accent-soft);
+      color: var(--accent-soft-text);
+    }
+    strong {
+      color: var(--accent-soft-text);
+    }
+
+    &.negativo {
+      border-left-color: var(--danger-text) !important;
+      .kpi-icon {
+        background-color: var(--danger-bg);
+        color: var(--danger-text);
+      }
+      strong {
+        color: var(--danger-text);
+      }
+    }
+  }
+}
+
+.grid-layout {
+  display: grid;
+  grid-template-columns: 350px 1fr;
+  gap: 1.5rem;
+  align-items: start;
+
+  @media (max-width: 960px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.card {
+  padding: 1.5rem;
+  border-radius: 14px;
+
+  h2 {
+    margin: 0 0 1.25rem;
+    font-size: 1.1rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+
+  label {
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+
+  input,
+  select {
+    padding: 0.68rem 0.8rem;
+    font-size: 0.9rem;
+    font-family: inherit;
+  }
+}
+
+.list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+  flex-wrap: wrap;
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.btn-export-pdf {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.48rem 0.85rem;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  background-color: var(--accent-soft);
+  color: var(--accent-soft-text);
+  border: 1px solid var(--accent-primary);
+  transition: opacity 0.2s ease, transform 0.1s ease;
+
+  &:hover:not(:disabled) {
+    opacity: 0.88;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+/* Ajuste responsivo do par Valor + Vencimento que estourava o card no mobile */
+.row-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+
+  .field {
+    min-width: 0;
+
+    input {
+      width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+  }
+
+  @media (max-width: 480px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.checkbox-field {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 1.1rem;
+  font-size: 0.83rem;
+
+  input {
+    accent-color: var(--accent-primary);
+  }
+}
+
+.btn-primary {
+  width: 100%;
+  border: none;
+  padding: 0.82rem;
+  font-size: 0.92rem;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.table-wrapper {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+
+  th {
+    text-align: left;
+    padding: 0.75rem;
+    border-bottom-width: 1px;
+    border-bottom-style: solid;
+    font-weight: 600;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  td {
+    padding: 0.85rem 0.75rem;
+    border-bottom-width: 1px;
+    border-bottom-style: solid;
+  }
+}
+
+.tag-agenda {
+  display: inline-block;
+  margin-left: 0.45rem;
+  background-color: var(--accent-soft);
+  color: var(--accent-soft-text);
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.16rem 0.48rem;
+  border-radius: 5px;
+}
+
+.valor-receita {
+  color: var(--success-text) !important;
+  font-weight: 600;
+}
+
+.valor-despesa {
+  color: var(--danger-text) !important;
+  font-weight: 600;
+}
+
+.badge-status {
+  display: inline-block;
+  padding: 0.24rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background-color: var(--warning-bg);
+  color: var(--warning-text);
+
+  &.pago {
+    background-color: var(--success-bg);
+    color: var(--success-text);
+  }
+}
+
+.btn-pagar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background-color: var(--accent-primary);
+  color: #ffffff;
+  border: none;
+  padding: 0.42rem 0.78rem;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  span {
+    color: inherit;
+  }
+
+  &:hover {
+    background-color: var(--accent-primary-hover);
+  }
+}
+
+.concluido {
+  color: var(--text-muted);
+}
+
+.empty-state {
+  text-align: center;
+  padding: 2.5rem 0;
+  font-size: 0.9rem;
+}
+
+.alert {
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  margin-bottom: 1.25rem;
+  font-size: 0.88rem;
+}
+
 .acoes-cell {
   display: flex;
   align-items: center;
@@ -26,5 +382,31 @@
   &:hover {
     background-color: #fee2e2;
     border-color: #f87171;
+  }
+}
+
+@media print {
+  /* Esconde menu lateral, formulário de lançamento e botões na impressão/PDF */
+  ::ng-deep .sidebar,
+  .form-card,
+  .btn-export-pdf,
+  .btn-pagar,
+  th:last-child,
+  td:last-child {
+    display: none !important;
+  }
+
+  ::ng-deep .main-content {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+  }
+
+  .grid-layout {
+    display: block !important;
+  }
+
+  .cards-resumo {
+    grid-template-columns: repeat(4, 1fr) !important;
   }
 }
