@@ -245,10 +245,31 @@ public class AgendamentosController : ControllerBase
         if (agendamento is null) return NotFound();
 
         agendamento.Status = "CANCELADO";
-        await _googleCalendar.CancelarEventoAsync(agendamento.Profissional!, agendamento.GoogleEventId);
+
+        // Tenta remover do Google Calendar sem impedir o cancelamento local se falhar
+        if (!string.IsNullOrWhiteSpace(agendamento.GoogleEventId) && agendamento.Profissional is not null)
+        {
+            try
+            {
+                await _googleCalendar.CancelarEventoAsync(agendamento.Profissional, agendamento.GoogleEventId);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Aviso: erro ao cancelar evento no Google Calendar: {ex.Message}");
+            }
+        }
+
+        // Remove a receita pendente gerada automaticamente por este agendamento
+        var movsPendentes = await _context.FinanceiroMovimentacoes
+            .Where(f => f.AgendamentoId == id && f.ProfissionalId == profId && !f.Pago)
+            .ToListAsync();
+
+        if (movsPendentes.Any())
+            _context.FinanceiroMovimentacoes.RemoveRange(movsPendentes);
+
         await _context.SaveChangesAsync();
 
-        return Ok(new { mensagem = "Agendamento cancelado localmente e removido do Google Calendar." });
+        return Ok(new { mensagem = "Agendamento cancelado com sucesso." });
     }
 }
 

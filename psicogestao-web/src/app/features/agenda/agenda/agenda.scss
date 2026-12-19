@@ -408,6 +408,7 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  flex-wrap: wrap;
 }
 
 .btn-meet {
@@ -451,6 +452,31 @@
 
   &:hover {
     background-color: var(--danger-bg);
+  }
+}
+
+.btn-delete {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background-color: var(--danger-bg);
+  color: var(--danger-text);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  padding: 0.48rem 0.75rem;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  span {
+    color: inherit;
+  }
+
+  &:hover {
+    background-color: #ef4444;
+    border-color: #ef4444;
+    color: #ffffff;
   }
 }
 

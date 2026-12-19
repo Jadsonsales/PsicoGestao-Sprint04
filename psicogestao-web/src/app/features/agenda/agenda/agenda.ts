@@ -232,4 +232,17 @@ export class Agenda implements OnInit {
       error: () => this.mensagemErro.set('Não foi possível cancelar o agendamento.')
     });
   }
+
+  excluir(id: number): void {
+    const confirmou = window.confirm('Deseja excluir este agendamento definitivamente? Essa ação não pode ser desfeita.');
+    if (!confirmou) return;
+
+    this.agendaService.excluirAgendamento(id).subscribe({
+      next: () => {
+        this.mensagemSucesso.set('Agendamento excluído definitivamente.');
+        this.carregarDados();
+      },
+      error: () => this.mensagemErro.set('Não foi possível excluir o agendamento.')
+    });
+  }
 }

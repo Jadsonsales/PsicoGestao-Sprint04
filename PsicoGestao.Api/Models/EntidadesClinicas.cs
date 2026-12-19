@@ -13,6 +13,8 @@ public class Profissional
     public string SenhaHash { get; set; } = string.Empty;
     public string Perfil { get; set; } = "PSICOLOGO";
     public string? GoogleRefreshToken { get; set; }
+    public string? ResetToken { get; set; }
+    public DateTime? ResetTokenExpiracao { get; set; }
     public DateTime CriadoEm { get; set; } = DateTime.UtcNow;
 
     public ICollection<Paciente> Pacientes { get; set; } = new List<Paciente>();

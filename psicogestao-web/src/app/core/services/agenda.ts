@@ -51,4 +51,9 @@ export class AgendaService {
   cancelarAgendamento(id: number) {
     return this.http.delete(`${this.apiUrl}/${id}`);
   }
+
+  // Exclui definitivamente o agendamento e suas movimentações financeiras vinculadas
+  excluirAgendamento(id: number) {
+    return this.http.delete<{ mensagem: string }>(`${this.apiUrl}/${id}/excluir`);
+  }
 }
