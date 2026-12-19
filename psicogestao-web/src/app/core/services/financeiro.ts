@@ -58,4 +58,9 @@ export class FinanceiroService {
   marcarComoPago(id: number) {
     return this.http.patch<MovimentacaoItem>(`${this.apiUrl}/${id}/pagar`, {});
   }
+
+  // Exclui definitivamente um lançamento financeiro (pago ou pendente)
+  excluirMovimentacao(id: number) {
+    return this.http.delete<{ mensagem: string }>(`${this.apiUrl}/${id}`);
+  }
 }

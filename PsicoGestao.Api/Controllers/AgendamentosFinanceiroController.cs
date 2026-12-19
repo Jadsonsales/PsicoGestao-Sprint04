@@ -358,4 +358,20 @@ public class FinanceiroController : ControllerBase
         await _context.SaveChangesAsync();
         return Ok(mov);
     }
+
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> ExcluirMovimentacao(int id)
+    {
+        var profId = ObterProfissionalId();
+        var mov = await _context.FinanceiroMovimentacoes
+            .FirstOrDefaultAsync(f => f.Id == id && f.ProfissionalId == profId);
+
+        if (mov is null)
+            return NotFound(new { mensagem = "Lançamento não encontrado." });
+
+        _context.FinanceiroMovimentacoes.Remove(mov);
+        await _context.SaveChangesAsync();
+
+        return Ok(new { mensagem = "Lançamento excluído com sucesso." });
+    }
 }

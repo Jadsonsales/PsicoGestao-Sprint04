@@ -102,6 +102,26 @@ export class Financeiro implements OnInit {
     });
   }
 
+  excluirMovimentacao(m: MovimentacaoItem): void {
+    const confirmado = confirm(
+      `Deseja realmente excluir o lançamento "${m.descricao}"? Esta ação não poderá ser desfeita.`
+    );
+    if (!confirmado) return;
+
+    this.mensagemErro.set('');
+    this.mensagemSucesso.set('');
+
+    this.financeiroService.excluirMovimentacao(m.id).subscribe({
+      next: () => {
+        this.mensagemSucesso.set('Lançamento excluído com sucesso!');
+        this.carregarDados();
+      },
+      error: (err) => {
+        this.mensagemErro.set(err?.error?.mensagem || 'Não foi possível excluir este lançamento.');
+      },
+    });
+  }
+
   // Abre a janela de impressão/PDF limpa configurada via @media print no CSS
   exportarExtratoPdf(): void {
     window.print();
