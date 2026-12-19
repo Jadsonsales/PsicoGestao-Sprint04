@@ -69,66 +69,138 @@
       </form>
     </section>
 
-    <section class="card list-card">
-      <h2>Próximos Atendimentos</h2>
+    <div class="right-column">
+      <!-- Calendário Mensal Interativo -->
+      <section class="card calendar-card">
+        <div class="calendar-header">
+          <h2>{{ tituloMes() }}</h2>
+          <div class="calendar-nav">
+            <button type="button" class="btn-cal-nav" (click)="mudarMes(-1)" title="Mês anterior">&lsaquo;</button>
+            <button type="button" class="btn-cal-today" (click)="irParaHoje()">Hoje</button>
+            <button type="button" class="btn-cal-nav" (click)="mudarMes(1)" title="Próximo mês">&rsaquo;</button>
+          </div>
+        </div>
 
-      @if (carregando()) {
-        <p class="empty-state">Carregando agenda...</p>
-      } @else if (agendamentos().length === 0) {
-        <p class="empty-state">Nenhum agendamento ativo no momento.</p>
-      } @else {
-        <div class="sessoes-list">
-          @for (item of agendamentos(); track item.id) {
-            <div class="sessao-item">
-              <div class="sessao-info">
-                <div class="topo-info">
-                  <span class="badge-iniciais">{{ item.iniciaisPaciente }}</span>
-                  <span class="badge-modalidade" [class.online]="item.modalidade === 'ONLINE'">
-                    {{ item.modalidade }}
-                  </span>
-                  @if (item.sincronizadoGoogle) {
-                    <span class="badge-sync" title="Sincronizado com Google Calendar">
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="20 6 9 17 4 12"/>
-                      </svg>
-                      Google
-                    </span>
-                  }
-                </div>
-
-                <span class="horario">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="12" r="10"/>
-                    <polyline points="12 6 12 12 16 14"/>
-                  </svg>
-                  {{ item.dataInicio | date:'dd/MM/yyyy HH:mm' }} até {{ item.dataFim | date:'HH:mm' }}
-                </span>
-
-                <span class="valor">Valor: {{ item.valorSessao | currency:'BRL' }}</span>
-              </div>
-
-              <div class="sessao-actions">
-                @if (item.googleMeetLink) {
-                  <a [href]="item.googleMeetLink" target="_blank" rel="noopener" class="btn-meet">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                      <polygon points="23 7 16 12 23 17 23 7"/>
-                      <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
-                    </svg>
-                    <span>Entrar no Meet</span>
-                  </a>
-                }
-                <button type="button" class="btn-cancel" (click)="cancelar(item.id)">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="18" y1="6" x2="6" y2="18"/>
-                    <line x1="6" y1="6" x2="18" y2="18"/>
-                  </svg>
-                  <span>Cancelar</span>
-                </button>
-              </div>
-            </div>
+        <div class="calendar-weekdays">
+          @for (d of diasSemana; track d) {
+            <span>{{ d }}</span>
           }
         </div>
-      }
-    </section>
+
+        <div class="calendar-grid">
+          @for (dia of diasDoCalendario(); track dia.chave) {
+            <button
+              type="button"
+              class="cal-day"
+              [class.other-month]="!dia.noMesAtual"
+              [class.is-today]="dia.ehHoje"
+              [class.is-selected]="diaSelecionado() === dia.chave"
+              [class.has-events]="dia.total > 0"
+              (click)="selecionarDia(dia)"
+              [title]="dia.total > 0 ? dia.total + ' agendamento(s)' : ''"
+            >
+              <span class="day-number">{{ dia.numero }}</span>
+              @if (dia.temOnline || dia.temPresencial) {
+                <span class="event-dots">
+                  @if (dia.temOnline) {
+                    <span class="dot online"></span>
+                  }
+                  @if (dia.temPresencial) {
+                    <span class="dot presencial"></span>
+                  }
+                </span>
+              }
+            </button>
+          }
+        </div>
+
+        <div class="calendar-legend">
+          <span class="legend-item"><span class="dot online"></span> Online</span>
+          <span class="legend-item"><span class="dot presencial"></span> Presencial</span>
+        </div>
+      </section>
+
+      <!-- Lista de Próximos Atendimentos -->
+      <section class="card list-card">
+        <div class="list-header">
+          <h2>
+            @if (diaSelecionado()) {
+              Atendimentos em {{ tituloDiaSelecionado() }}
+            } @else {
+              Próximos Atendimentos
+            }
+          </h2>
+          @if (diaSelecionado()) {
+            <button type="button" class="btn-limpar-filtro" (click)="limparFiltroDia()">
+              Ver todos
+            </button>
+          }
+        </div>
+
+        @if (carregando()) {
+          <p class="empty-state">Carregando agenda...</p>
+        } @else if (agendamentosFiltrados().length === 0) {
+          <p class="empty-state">
+            @if (diaSelecionado()) {
+              Nenhum agendamento para este dia.
+            } @else {
+              Nenhum agendamento ativo no momento.
+            }
+          </p>
+        } @else {
+          <div class="sessoes-list">
+            @for (item of agendamentosFiltrados(); track item.id) {
+              <div class="sessao-item">
+                <div class="sessao-info">
+                  <div class="topo-info">
+                    <span class="badge-iniciais">{{ item.iniciaisPaciente }}</span>
+                    <span class="badge-modalidade" [class.online]="item.modalidade === 'ONLINE'">
+                      {{ item.modalidade }}
+                    </span>
+                    @if (item.sincronizadoGoogle) {
+                      <span class="badge-sync" title="Sincronizado com Google Calendar">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                        Google
+                      </span>
+                    }
+                  </div>
+
+                  <span class="horario">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="12" r="10"/>
+                      <polyline points="12 6 12 12 16 14"/>
+                    </svg>
+                    {{ item.dataInicio | date:'dd/MM/yyyy HH:mm' }} até {{ item.dataFim | date:'HH:mm' }}
+                  </span>
+
+                  <span class="valor">Valor: {{ item.valorSessao | currency:'BRL' }}</span>
+                </div>
+
+                <div class="sessao-actions">
+                  @if (item.googleMeetLink) {
+                    <a [href]="item.googleMeetLink" target="_blank" rel="noopener" class="btn-meet">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="23 7 16 12 23 17 23 7"/>
+                        <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+                      </svg>
+                      <span>Entrar no Meet</span>
+                    </a>
+                  }
+                  <button type="button" class="btn-cancel" (click)="cancelar(item.id)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="18" y1="6" x2="6" y2="18"/>
+                      <line x1="6" y1="6" x2="18" y2="18"/>
+                    </svg>
+                    <span>Cancelar</span>
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </section>
+    </div>
   </div>
 </div>

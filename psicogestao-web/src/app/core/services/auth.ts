@@ -52,6 +52,17 @@ export class AuthService {
     );
   }
 
+  recuperarSenha(email: string) {
+    return this.http.post<{ mensagem: string }>(`${environment.apiUrl}/Auth/esqueci-senha`, { email });
+  }
+
+  redefinirSenha(token: string, novaSenha: string) {
+    return this.http.post<{ mensagem: string }>(`${environment.apiUrl}/Auth/redefinir-senha`, {
+      token,
+      novaSenha
+    });
+  }
+
   getToken(): string | null {
     return localStorage.getItem(this.TOKEN_KEY);
   }

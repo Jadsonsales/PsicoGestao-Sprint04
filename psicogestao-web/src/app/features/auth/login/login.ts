@@ -65,7 +65,7 @@ export class Login {
   onSubmit(): void {
     this.limparFeedback();
 
-    // Fluxo de Recuperação de Senha
+    // Fluxo de Recuperação de Senha (real via API/Resend)
     if (this.isForgotPassword()) {
       if (!this.email.trim()) {
         this.erro.set('Informe o seu e-mail profissional para recuperar a senha.');
@@ -74,11 +74,20 @@ export class Login {
 
       this.loading.set(true);
 
-      // TODO: Conecte aqui com o endpoint do seu AuthService (ex.: this.authService.recuperarSenha(this.email.trim()))
-      setTimeout(() => {
-        this.loading.set(false);
-        this.sucesso.set('Se o e-mail informado estiver cadastrado, enviaremos as instruções para redefinir sua senha.');
-      }, 600);
+      this.authService.recuperarSenha(this.email.trim()).subscribe({
+        next: (res) => {
+          this.loading.set(false);
+          this.sucesso.set(
+            res?.mensagem || 'Se o e-mail informado estiver cadastrado, enviaremos as instruções para redefinir sua senha.'
+          );
+        },
+        error: (err: any) => {
+          this.loading.set(false);
+          this.erro.set(
+            err?.error?.mensagem || 'Não foi possível enviar o e-mail de recuperação. Tente novamente.'
+          );
+        }
+      });
       return;
     }
 

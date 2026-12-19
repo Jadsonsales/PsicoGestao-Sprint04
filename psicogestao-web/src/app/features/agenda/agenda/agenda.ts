@@ -1,15 +1,25 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { AgendaService, AgendamentoItem } from '../../../core/services/agenda';
 import { environment } from '../../../../environments/environment';
 
-// Interface resumida para popular o campo <select> de pacientes
 interface PacienteOpcao {
   id: number;
   nomeCompleto: string;
   iniciaisAgenda?: string;
+}
+
+interface DiaCalendario {
+  data: Date;
+  chave: string; // YYYY-MM-DD
+  numero: number;
+  noMesAtual: boolean;
+  ehHoje: boolean;
+  temOnline: boolean;
+  temPresencial: boolean;
+  total: number;
 }
 
 @Component({
@@ -23,7 +33,7 @@ export class Agenda implements OnInit {
   private agendaService = inject(AgendaService);
   private http = inject(HttpClient);
 
-  // Signals reativos (atualizam a tela automaticamente no modo zoneless)
+  // Signals reativos
   agendamentos = signal<AgendamentoItem[]>([]);
   pacientes = signal<PacienteOpcao[]>([]);
   carregando = signal(false);
@@ -38,12 +48,111 @@ export class Agenda implements OnInit {
   modalidade = 'ONLINE';
   valorSessao = 150;
 
-  // Executado automaticamente quando a tela abre
+  // Estado do Calendário
+  readonly diasSemana = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  mesAtual = signal(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  diaSelecionado = signal<string | null>(null); // formato YYYY-MM-DD
+
+  private formatarChaveData(data: Date | string): string {
+    const d = typeof data === 'string' ? new Date(data) : data;
+    const pad = (n: number) => n.toString().padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  // Título do mês (ex.: "Dezembro 2026")
+  tituloMes = computed(() => {
+    const m = this.mesAtual();
+    const texto = m.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    return texto.charAt(0).toUpperCase() + texto.slice(1);
+  });
+
+  // Grade completa do mês (42 células = 6 semanas)
+  diasDoCalendario = computed<DiaCalendario[]>(() => {
+    const ref = this.mesAtual();
+    const ano = ref.getFullYear();
+    const mes = ref.getMonth();
+    const hojeChave = this.formatarChaveData(new Date());
+
+    // Mapa rápido de agendamentos por dia (YYYY-MM-DD)
+    const mapa = new Map<string, { online: boolean; presencial: boolean; total: number }>();
+    for (const ag of this.agendamentos()) {
+      const chave = this.formatarChaveData(ag.dataInicio);
+      const atual = mapa.get(chave) ?? { online: false, presencial: false, total: 0 };
+      if (ag.modalidade === 'ONLINE') atual.online = true;
+      else atual.presencial = true;
+      atual.total++;
+      mapa.set(chave, atual);
+    }
+
+    const primeiroDiaSemana = new Date(ano, mes, 1).getDay();
+    const inicioGrade = new Date(ano, mes, 1 - primeiroDiaSemana);
+
+    const dias: DiaCalendario[] = [];
+    for (let i = 0; i < 42; i++) {
+      const data = new Date(inicioGrade.getFullYear(), inicioGrade.getMonth(), inicioGrade.getDate() + i);
+      const chave = this.formatarChaveData(data);
+      const info = mapa.get(chave);
+
+      dias.push({
+        data,
+        chave,
+        numero: data.getDate(),
+        noMesAtual: data.getMonth() === mes,
+        ehHoje: chave === hojeChave,
+        temOnline: info?.online ?? false,
+        temPresencial: info?.presencial ?? false,
+        total: info?.total ?? 0
+      });
+    }
+
+    return dias;
+  });
+
+  // Lista filtrada pelo dia clicado (ou todos se nenhum dia estiver selecionado)
+  agendamentosFiltrados = computed(() => {
+    const filtro = this.diaSelecionado();
+    if (!filtro) return this.agendamentos();
+    return this.agendamentos().filter(ag => this.formatarChaveData(ag.dataInicio) === filtro);
+  });
+
+  tituloDiaSelecionado = computed(() => {
+    const filtro = this.diaSelecionado();
+    if (!filtro) return '';
+    const [ano, mes, dia] = filtro.split('-').map(Number);
+    return new Date(ano, mes - 1, dia).toLocaleDateString('pt-BR');
+  });
+
   ngOnInit(): void {
     this.carregarDados();
   }
 
-  // Carrega a lista de agendamentos e a lista de pacientes para o select
+  mudarMes(delta: number): void {
+    const m = this.mesAtual();
+    this.mesAtual.set(new Date(m.getFullYear(), m.getMonth() + delta, 1));
+  }
+
+  irParaHoje(): void {
+    const hoje = new Date();
+    this.mesAtual.set(new Date(hoje.getFullYear(), hoje.getMonth(), 1));
+    this.diaSelecionado.set(this.formatarChaveData(hoje));
+  }
+
+  selecionarDia(dia: DiaCalendario): void {
+    if (!dia.noMesAtual) {
+      this.mesAtual.set(new Date(dia.data.getFullYear(), dia.data.getMonth(), 1));
+    }
+
+    if (this.diaSelecionado() === dia.chave) {
+      this.diaSelecionado.set(null);
+    } else {
+      this.diaSelecionado.set(dia.chave);
+    }
+  }
+
+  limparFiltroDia(): void {
+    this.diaSelecionado.set(null);
+  }
+
   carregarDados(): void {
     this.carregando.set(true);
 
@@ -64,7 +173,6 @@ export class Agenda implements OnInit {
     });
   }
 
-  // Redireciona o psicólogo para a tela de permissão do Google Calendar
   conectarGoogleCalendar(): void {
     this.agendaService.obterUrlConexaoGoogle().subscribe({
       next: (res) => {
@@ -78,7 +186,6 @@ export class Agenda implements OnInit {
     });
   }
 
-  // Calcula a data/hora final somando a duração e envia para o backend
   salvarAgendamento(): void {
     if (!this.pacienteId || !this.dataInicio) {
       this.mensagemErro.set('Selecione o paciente e o horário de início da sessão.');
@@ -116,7 +223,6 @@ export class Agenda implements OnInit {
     });
   }
 
-  // Cancela a sessão selecionada
   cancelar(id: number): void {
     this.agendaService.cancelarAgendamento(id).subscribe({
       next: () => {
