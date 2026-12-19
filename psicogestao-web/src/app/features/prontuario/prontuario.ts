@@ -15,7 +15,7 @@ import {
  * - Gravação e transcrição de áudio via IA (com descarte automático da mídia)
  * - Registro, edição, exclusão e exportação em PDF de evoluções clínicas
  * - Preenchimento e atualização da Ficha de Anamnese
- * - Upload, listagem e visualização de Documentos PDF (Supabase Storage privado)
+ * - Upload, listagem, visualização e exclusão de Documentos PDF (Supabase Storage privado)
  */
 @Component({
   selector: 'app-prontuario',
@@ -444,6 +444,29 @@ export class Prontuario implements OnInit, OnDestroy {
       },
       error: () => {
         this.mensagemErro.set('Não foi possível gerar o link seguro para visualizar o PDF.');
+      }
+    });
+  }
+
+  // Solicita confirmação e exclui um PDF anexo do paciente
+  excluirAnexoPdf(anexo: AnexoPdf): void {
+    const id = this.pacienteSelecionadoId();
+    if (!id) return;
+
+    const confirmado = confirm(
+      `Deseja realmente excluir o documento "${anexo.nome}"? Esta ação não poderá ser desfeita.`
+    );
+    if (!confirmado) return;
+
+    this.limparMensagens();
+
+    this.clinicoService.excluirAnexoPdf(id, anexo.caminho).subscribe({
+      next: () => {
+        this.anexosPdf.update(lista => lista.filter(item => item.caminho !== anexo.caminho));
+        this.mensagemSucesso.set('Documento PDF excluído com sucesso.');
+      },
+      error: (err) => {
+        this.mensagemErro.set(err?.error?.mensagem || 'Não foi possível excluir o arquivo PDF.');
       }
     });
   }

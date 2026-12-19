@@ -362,4 +362,28 @@ public class SessoesController : ControllerBase
             return StatusCode(500, new { mensagem = ex.Message });
         }
     }
+
+    // Exclui um PDF anexo do paciente no Supabase Storage privado
+    [HttpDelete("paciente/{pacienteId}/anexos")]
+    public async Task<IActionResult> ExcluirAnexoPdf(int pacienteId, [FromQuery] string caminho)
+    {
+        var profId = ObterProfissionalId();
+        var pertence = await _context.Pacientes.AnyAsync(p => p.Id == pacienteId && p.ProfissionalId == profId);
+        if (!pertence) return Forbid();
+
+        if (string.IsNullOrWhiteSpace(caminho) ||
+            !caminho.StartsWith($"paciente-{pacienteId}/anexos/") ||
+            caminho.Contains(".."))
+            return Forbid();
+
+        try
+        {
+            await _storageService.RemoverArquivoAsync(caminho);
+            return Ok(new { mensagem = "Documento PDF excluído com sucesso." });
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, new { mensagem = ex.Message });
+        }
+    }
 }

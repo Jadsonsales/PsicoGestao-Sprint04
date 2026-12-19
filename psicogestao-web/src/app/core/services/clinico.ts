@@ -131,6 +131,14 @@ export class ClinicoService {
     );
   }
 
+  // Exclui um PDF anexo do paciente no Supabase Storage privado
+  excluirAnexoPdf(pacienteId: number, caminho: string) {
+    return this.http.delete<{ mensagem: string }>(
+      `${this.sessoesUrl}/paciente/${pacienteId}/anexos`,
+      { params: { caminho } }
+    );
+  }
+
   // --- ANAMNESE ---
 
   // Obtém a ficha de anamnese estruturada vinculada ao paciente
