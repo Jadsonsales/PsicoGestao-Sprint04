@@ -75,4 +75,48 @@ public class PacientesController : ControllerBase
             Ativo = paciente.Ativo
         });
     }
+
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> ExcluirPaciente(int id)
+    {
+        var profId = ObterProfissionalId();
+
+        var paciente = await _context.Pacientes
+            .FirstOrDefaultAsync(p => p.Id == id && p.ProfissionalId == profId);
+
+        if (paciente is null)
+            return NotFound(new { mensagem = "Paciente não encontrado." });
+
+        // 1. Busca os IDs dos agendamentos desse paciente
+        var agendamentoIds = await _context.Agendamentos
+            .Where(a => a.PacienteId == id && a.ProfissionalId == profId)
+            .Select(a => a.Id)
+            .ToListAsync();
+
+        // 2. Remove movimentações financeiras ligadas aos agendamentos do paciente
+        if (agendamentoIds.Any())
+        {
+            var movs = await _context.FinanceiroMovimentacoes
+                .Where(f => f.ProfissionalId == profId &&
+                            f.AgendamentoId != null &&
+                            agendamentoIds.Contains(f.AgendamentoId.Value))
+                .ToListAsync();
+
+            if (movs.Any())
+                _context.FinanceiroMovimentacoes.RemoveRange(movs);
+
+            // 3. Remove os agendamentos do paciente
+            var agendamentos = await _context.Agendamentos
+                .Where(a => agendamentoIds.Contains(a.Id))
+                .ToListAsync();
+
+            _context.Agendamentos.RemoveRange(agendamentos);
+        }
+
+        // 4. Remove o paciente definitivamente da base
+        _context.Pacientes.Remove(paciente);
+        await _context.SaveChangesAsync();
+
+        return Ok(new { mensagem = "Paciente excluído da base com sucesso." });
+    }
 }

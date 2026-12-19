@@ -128,7 +128,7 @@
                 </div>
               </div>
 
-              <div class="paciente-status">
+              <div class="paciente-actions">
                 @if (p.consentimentoGravacaoAtivo) {
                   <span class="badge-tcle ativo" title="Assinado em {{ p.dataAssinaturaTcle | date:'dd/MM/yyyy' }}">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -139,6 +139,22 @@
                 } @else {
                   <span class="badge-tcle pendente">TCLE Pendente</span>
                 }
+
+                <button
+                  type="button"
+                  class="btn-delete"
+                  (click)="excluir(p.id, p.nomeCompleto)"
+                  title="Excluir paciente da base"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="3 6 5 6 21 6"/>
+                    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                    <path d="M10 11v6"/>
+                    <path d="M14 11v6"/>
+                    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+                  </svg>
+                  <span>Excluir</span>
+                </button>
               </div>
             </div>
           }
