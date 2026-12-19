@@ -1,4 +1,7 @@
+using System.Globalization;
 using System.Security.Claims;
+using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -31,6 +34,25 @@ public class SessoesController : ControllerBase
 
     private int ObterProfissionalId() =>
         int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+    private static string SanitizarNomeArquivo(string nomeOriginal)
+    {
+        var nomeSemExt = Path.GetFileNameWithoutExtension(nomeOriginal);
+
+        // Separa letras dos acentos/cedilha e remove os diacríticos
+        var normalizado = nomeSemExt.Normalize(NormalizationForm.FormD);
+        var sb = new StringBuilder();
+        foreach (var c in normalizado)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+                sb.Append(c);
+        }
+
+        // Troca qualquer caractere que não seja letra, número, hífen ou underline por "_"
+        var limpo = Regex.Replace(sb.ToString(), @"[^a-zA-Z0-9_-]+", "_").Trim('_');
+
+        return string.IsNullOrEmpty(limpo) ? "documento" : limpo;
+    }
 
     [HttpGet("paciente/{pacienteId}")]
     public async Task<ActionResult<IEnumerable<SessaoResponseDto>>> ListarPorPaciente(int pacienteId)
@@ -281,7 +303,7 @@ public class SessoesController : ControllerBase
             await arquivo.CopyToAsync(ms);
             var pdfBytes = ms.ToArray();
 
-            var nomeLimpo = Path.GetFileNameWithoutExtension(arquivo.FileName).Replace(" ", "_");
+            var nomeLimpo = SanitizarNomeArquivo(arquivo.FileName);
             var caminhoNoBucket = $"paciente-{pacienteId}/anexos/{DateTime.UtcNow:yyyyMMddHHmmss}_{nomeLimpo}.pdf";
 
             await _storageService.UploadPdfAsync(pdfBytes, caminhoNoBucket);

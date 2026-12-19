@@ -5,12 +5,6 @@ import { Router } from '@angular/router';
 import { AuthService } from '../../../core/services/auth';
 import { ThemeService } from '../../../core/services/theme';
 
-/**
- * Componente responsável pela autenticação e cadastro de profissionais:
- * - Alterna entre o modo de Login e Criação de Conta (Cadastro)
- * - Valida o aceite obrigatório dos Termos de Uso e LGPD no cadastro
- * - Realiza login automático após o cadastro (via token retornado pelo AuthService)
- */
 @Component({
   selector: 'app-login',
   standalone: true,
@@ -22,13 +16,12 @@ export class Login {
   private authService = inject(AuthService);
   private router = inject(Router);
 
-  // Serviço público para controlar o tema claro/escuro no botão flutuante do HTML
   theme = inject(ThemeService);
 
-  // Controla se o formulário está em modo de Cadastro (true) ou Login (false)
+  // Modos da tela: Login, Cadastro ou Recuperar Senha
   isRegister = signal(false);
+  isForgotPassword = signal(false);
 
-  // Indicador de carregamento e mensagens de alerta na interface
   loading = signal(false);
   erro = signal('');
   sucesso = signal('');
@@ -36,34 +29,60 @@ export class Login {
   // Controla a visibilidade da senha no campo (olho aberto/fechado)
   mostrarSenha = signal(false);
 
-  // Campos vinculados ao formulário via [(ngModel)]
   nome = '';
   crp = '';
   email = '';
   senha = '';
   aceiteLgpd = false;
 
-  /**
-   * Alterna entre as telas de Login e Cadastro,
-   * limpando alertas anteriores, o aceite da LGPD e a visibilidade da senha.
-   */
   toggleMode(): void {
+    this.isForgotPassword.set(false);
     this.isRegister.update(atual => !atual);
-    this.erro.set('');
-    this.sucesso.set('');
+    this.limparFeedback();
     this.aceiteLgpd = false;
     this.mostrarSenha.set(false);
   }
 
-  /**
-   * Processa o envio do formulário conforme o modo ativo (Cadastro ou Login).
-   */
-  onSubmit(): void {
+  abrirRecuperarSenha(): void {
+    this.isRegister.set(false);
+    this.isForgotPassword.set(true);
+    this.limparFeedback();
+    this.mostrarSenha.set(false);
+  }
+
+  voltarParaLogin(): void {
+    this.isForgotPassword.set(false);
+    this.isRegister.set(false);
+    this.limparFeedback();
+    this.mostrarSenha.set(false);
+  }
+
+  private limparFeedback(): void {
     this.erro.set('');
     this.sucesso.set('');
+  }
+
+  onSubmit(): void {
+    this.limparFeedback();
+
+    // Fluxo de Recuperação de Senha
+    if (this.isForgotPassword()) {
+      if (!this.email.trim()) {
+        this.erro.set('Informe o seu e-mail profissional para recuperar a senha.');
+        return;
+      }
+
+      this.loading.set(true);
+
+      // TODO: Conecte aqui com o endpoint do seu AuthService (ex.: this.authService.recuperarSenha(this.email.trim()))
+      setTimeout(() => {
+        this.loading.set(false);
+        this.sucesso.set('Se o e-mail informado estiver cadastrado, enviaremos as instruções para redefinir sua senha.');
+      }, 600);
+      return;
+    }
 
     if (this.isRegister()) {
-      // Validação obrigatória do consentimento LGPD e sigilo profissional (CFP)
       if (!this.aceiteLgpd) {
         this.erro.set('É necessário aceitar os Termos de Uso e a Política de Privacidade (LGPD) para criar sua conta.');
         return;
@@ -71,6 +90,11 @@ export class Login {
 
       if (!this.nome.trim() || !this.crp.trim() || !this.email.trim() || !this.senha.trim()) {
         this.erro.set('Preencha todos os campos obrigatórios para o cadastro.');
+        return;
+      }
+
+      if (this.senha.length < 6) {
+        this.erro.set('A senha deve ter no mínimo 6 caracteres.');
         return;
       }
 
@@ -96,7 +120,13 @@ export class Login {
         },
         error: (err: any) => {
           this.loading.set(false);
-          // Evita exibir stack trace técnico caso o servidor retorne erro 500 em texto puro
+
+          const errosValidacao = err?.error?.errors;
+          if (errosValidacao) {
+            this.erro.set(Object.values(errosValidacao).flat().join(' '));
+            return;
+          }
+
           const msgCurta = typeof err?.error === 'string' && err.error.length < 150
             ? err.error
             : err?.error?.mensagem;

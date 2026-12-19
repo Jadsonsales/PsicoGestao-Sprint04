@@ -18,7 +18,15 @@
         <img src="/PsicoGestão.png" alt="Logo PsicoGestão" class="brand-logo" />
       </div>
       <h1>PsicoGestão</h1>
-      <p>{{ isRegister() ? 'Crie sua conta clínica profissional' : 'Acesse seu consultório digital' }}</p>
+      <p>
+        @if (isForgotPassword()) {
+          Informe seu e-mail para recuperar o acesso
+        } @else if (isRegister()) {
+          Crie sua conta clínica profissional
+        } @else {
+          Acesse seu consultório digital
+        }
+      </p>
     </div>
 
     @if (erro()) {
@@ -29,7 +37,7 @@
     }
 
     <form (ngSubmit)="onSubmit()">
-      @if (isRegister()) {
+      @if (isRegister() && !isForgotPassword()) {
         <div class="input-group">
           <label>Nome Completo</label>
           <input type="text" [(ngModel)]="nome" name="nome" placeholder="Dra. Isadora Santos" required />
@@ -46,12 +54,51 @@
         <input type="email" [(ngModel)]="email" name="email" placeholder="seu@email.com" required />
       </div>
 
-      <div class="input-group">
-        <label>Senha</label>
-        <input type="password" [(ngModel)]="senha" name="senha" placeholder="••••••••" required />
-      </div>
+      @if (!isForgotPassword()) {
+        <div class="input-group">
+          <div class="label-row">
+            <label>Senha</label>
+            @if (!isRegister()) {
+              <button type="button" class="forgot-link" (click)="abrirRecuperarSenha()">
+                Esqueceu a senha?
+              </button>
+            }
+          </div>
 
-      @if (isRegister()) {
+          <div class="password-wrapper">
+            <input
+              [type]="mostrarSenha() ? 'text' : 'password'"
+              [(ngModel)]="senha"
+              name="senha"
+              placeholder="••••••••"
+              required
+            />
+            <button
+              type="button"
+              class="toggle-password-btn"
+              (click)="mostrarSenha.set(!mostrarSenha())"
+              [attr.aria-label]="mostrarSenha() ? 'Ocultar senha' : 'Visualizar senha'"
+              [title]="mostrarSenha() ? 'Ocultar senha' : 'Visualizar senha'"
+            >
+              @if (mostrarSenha()) {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                  <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                  <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/>
+                  <line x1="1" y1="1" x2="23" y2="23"/>
+                </svg>
+              } @else {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+              }
+            </button>
+          </div>
+        </div>
+      }
+
+      @if (isRegister() && !isForgotPassword()) {
         <div class="lgpd-group">
           <label class="lgpd-label">
             <input type="checkbox" [(ngModel)]="aceiteLgpd" name="aceiteLgpd" required />
@@ -65,13 +112,27 @@
       <button
         type="submit"
         class="btn-primary submit-btn"
-        [disabled]="loading() || (isRegister() && !aceiteLgpd)">
-        {{ loading() ? 'Aguarde...' : (isRegister() ? 'Criar Conta' : 'Entrar') }}
+        [disabled]="loading() || (isRegister() && !aceiteLgpd && !isForgotPassword())">
+        @if (loading()) {
+          Aguarde...
+        } @else if (isForgotPassword()) {
+          Enviar link de recuperação
+        } @else if (isRegister()) {
+          Criar Conta
+        } @else {
+          Entrar
+        }
       </button>
     </form>
 
-    <button type="button" class="toggle-link" (click)="toggleMode()">
-      {{ isRegister() ? 'Já possui conta? Fazer login' : 'Primeiro acesso? Cadastre-se' }}
-    </button>
+    @if (isForgotPassword()) {
+      <button type="button" class="toggle-link" (click)="voltarParaLogin()">
+        Voltar para o login
+      </button>
+    } @else {
+      <button type="button" class="toggle-link" (click)="toggleMode()">
+        {{ isRegister() ? 'Já possui conta? Fazer login' : 'Primeiro acesso? Cadastre-se' }}
+      </button>
+    }
   </div>
 </div>
