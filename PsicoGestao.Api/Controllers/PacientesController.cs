@@ -87,13 +87,12 @@ public class PacientesController : ControllerBase
         if (paciente is null)
             return NotFound(new { mensagem = "Paciente não encontrado." });
 
-        // 1. Busca os IDs dos agendamentos desse paciente
+        // 1. Remove agendamentos e movimentações financeiras ligadas a eles
         var agendamentoIds = await _context.Agendamentos
             .Where(a => a.PacienteId == id && a.ProfissionalId == profId)
             .Select(a => a.Id)
             .ToListAsync();
 
-        // 2. Remove movimentações financeiras ligadas aos agendamentos do paciente
         if (agendamentoIds.Any())
         {
             var movs = await _context.FinanceiroMovimentacoes
@@ -105,13 +104,49 @@ public class PacientesController : ControllerBase
             if (movs.Any())
                 _context.FinanceiroMovimentacoes.RemoveRange(movs);
 
-            // 3. Remove os agendamentos do paciente
             var agendamentos = await _context.Agendamentos
                 .Where(a => agendamentoIds.Contains(a.Id))
                 .ToListAsync();
 
             _context.Agendamentos.RemoveRange(agendamentos);
         }
+
+        // 2. Remove sessões e diagnósticos vinculados a elas
+        var sessaoIds = await _context.Sessoes
+            .Where(s => s.PacienteId == id)
+            .Select(s => s.Id)
+            .ToListAsync();
+
+        if (sessaoIds.Any())
+        {
+            var sessaoDiags = await _context.SessaoDiagnosticos
+                .Where(sd => sessaoIds.Contains(sd.SessaoId))
+                .ToListAsync();
+
+            if (sessaoDiags.Any())
+                _context.SessaoDiagnosticos.RemoveRange(sessaoDiags);
+
+            var sessoes = await _context.Sessoes
+                .Where(s => sessaoIds.Contains(s.Id))
+                .ToListAsync();
+
+            _context.Sessoes.RemoveRange(sessoes);
+        }
+
+        // 3. Remove anamneses e anexos do paciente
+        var anamneses = await _context.Anamneses
+            .Where(a => a.PacienteId == id)
+            .ToListAsync();
+
+        if (anamneses.Any())
+            _context.Anamneses.RemoveRange(anamneses);
+
+        var anexos = await _context.PacienteAnexos
+            .Where(a => a.PacienteId == id)
+            .ToListAsync();
+
+        if (anexos.Any())
+            _context.PacienteAnexos.RemoveRange(anexos);
 
         // 4. Remove o paciente definitivamente da base
         _context.Pacientes.Remove(paciente);

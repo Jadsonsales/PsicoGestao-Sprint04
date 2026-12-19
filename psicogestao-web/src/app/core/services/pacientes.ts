@@ -1,6 +1,6 @@
 // Importa Injectable e inject para injeção de dependência moderna no Angular
 import { Injectable, inject } from '@angular/core';
-// Importa o HttpClient para realizar chamadas GET e POST para a API .NET
+// Importa o HttpClient para realizar chamadas GET, POST e DELETE para a API .NET
 import { HttpClient } from '@angular/common/http';
 // Importa a URL base da API configurada nos ambientes
 import { environment } from '../../../environments/environment';
@@ -51,5 +51,13 @@ export class PacientesService {
    */
   criarPaciente(dados: CriarPacienteRequest) {
     return this.http.post<PacienteResponse>(this.apiUrl, dados);
+  }
+
+  /**
+   * Exclui definitivamente um paciente e suas dependências vinculadas no backend.
+   * Rota: DELETE /api/Pacientes/{id}
+   */
+  excluirPaciente(id: number) {
+    return this.http.delete<{ mensagem: string }>(`${this.apiUrl}/${id}`);
   }
 }

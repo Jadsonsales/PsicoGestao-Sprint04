@@ -100,4 +100,25 @@ export class Pacientes implements OnInit {
       }
     });
   }
+
+  // Exclui definitivamente o paciente da base (e suas dependências no backend)
+  excluir(id: number, nome: string): void {
+    const confirmou = window.confirm(
+      `Deseja excluir o paciente "${nome}" da base definitivamente?\nIsso também removerá os agendamentos e lançamentos vinculados.`
+    );
+    if (!confirmou) return;
+
+    this.mensagemErro.set('');
+    this.mensagemSucesso.set('');
+
+    this.pacientesService.excluirPaciente(id).subscribe({
+      next: () => {
+        this.mensagemSucesso.set('Paciente excluído da base com sucesso.');
+        this.carregarPacientes();
+      },
+      error: (err) => {
+        this.mensagemErro.set(err?.error?.mensagem || 'Não foi possível excluir o paciente.');
+      }
+    });
+  }
 }
