@@ -198,9 +198,20 @@ public class AgendamentosController : ControllerBase
             ValorSessao = dto.ValorSessao
         };
 
-        var (eventId, meetLink) = await _googleCalendar.CriarEventoSincronizadoAsync(profissional, paciente, agendamento);
-        agendamento.GoogleEventId = eventId;
-        agendamento.GoogleMeetLink = meetLink;
+        // Tenta sincronizar com o Google Calendar sem impedir o agendamento local se o token expirar
+        if (!string.IsNullOrWhiteSpace(profissional.GoogleRefreshToken))
+        {
+            try
+            {
+                var (eventId, meetLink) = await _googleCalendar.CriarEventoSincronizadoAsync(profissional, paciente, agendamento);
+                agendamento.GoogleEventId = eventId;
+                agendamento.GoogleMeetLink = meetLink;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Aviso: erro ao criar evento no Google Calendar: {ex.Message}");
+            }
+        }
 
         _context.Agendamentos.Add(agendamento);
         await _context.SaveChangesAsync();
